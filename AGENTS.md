@@ -2,6 +2,8 @@
 
 用户要安装时，先核对操作系统、来源和使用范围。支持有桌面访问权限的 Windows x64。本项目包含仅限非商业使用的角色图，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
+接到二次开发任务时先看[智能体二次开发指南](docs/Agent-Guide.md)，按功能选择测试。里面的 95% 练习只用于演示，不要在普通安装时应用。
+
 ## 安装并确认
 
 1. 在当前用户下操作，遵守已有 `CODEX_HOME`。先看 `Install.ps1`、`tools/Get-CodexExecutable.ps1` 和 `tools/DesktopShortcut.ps1`。从[项目正式发布页](https://github.com/Just-Miku094/Miku-Long/releases/latest)取得安装包和校验文件。用 `Get-FileHash` 校验 SHA-256，检查来源并完整解压。不要运行来历不明的副本。

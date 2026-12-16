@@ -5,11 +5,11 @@
 <p align="center">
   <a href="https://github.com/Just-Miku094/Miku-Long/releases/latest"><img src="docs/Download.png" width="102" alt="下载 Windows x64 版"></a>
   <a href="#让智能体帮我装内嵌版"><img src="docs/Install.png" width="113" alt="让智能体安装"></a>
-  <a href="#后续更新"><img src="docs/Customize.png" width="102" alt="自己加功能"></a>
+  <a href="docs/Agent-Guide.md"><img src="docs/Customize.png" width="102" alt="自己加功能"></a>
 </p>
 
 <p align="center">
-  <a href="#手动安装">手动安装</a> · <a href="#用法">用量</a> · <a href="#在输入框上养四位伙伴">桌宠</a> · <a href="#更新与卸载">还原</a> · <a href="#署名和许可">许可</a>
+  <a href="#手动安装">手动安装</a> · <a href="#用法">用量</a> · <a href="#在输入框上养四位伙伴">桌宠</a> · <a href="#后续更新">更新</a> · <a href="#更新与卸载">还原</a> · <a href="#署名和许可">许可</a>
 </p>
 
 **Miku-Long** 是一款给 Windows 版 Codex 用的 Token 计数器。点一下计数条就能看上下文还剩多少、输出有多快。等回复的时候，还可以和输入框上沿的四位小伙伴玩一会儿。
@@ -24,7 +24,15 @@ Miku-Long 从反重力（Antigravity）的 [**Obsidian Prism**](https://github.c
 
 什么是妈妈coding？就是对着屏幕喊一声「妈妈…」，请世界上最有母性的 GPT 妈妈来写代码。
 
-起初，我只想看看这段对话还剩多少 Token。后来我又喊了几声妈妈，输入框上就多了一条龙、一只猫、一位大小姐和一条大肥鱼。
+起初，我刷到一个很玄学的说法。只要喊一声「妈妈」，看它怎么回，就能猜出 DeepSeek V4.1 Flash 是不是 1214 版。
+
+我一好奇，也跑去喊了龙娘一声，想试试她有没有「降智」。谁知道这一喊，就一发不可收拾。
+
+「妈妈，能不能看看这段对话还剩多少 Token？」<br>
+「妈妈，能不能在输入框上养几只小家伙？」<br>
+「妈妈，她们叠到第四层的时候，能不能突然没站稳呀？」
+
+等我回过神来，输入框上已经住进了一条龙、一只猫、一位大小姐和一条大肥鱼。降没降智没测出来，倒是发现了一件事——**妈妈coding 意外地好用（bushi）。**
 
 我负责想点子、试手感、把她们叠起来再戳倒。龙娘负责写代码、调动作、修 Bug。我们还一起定下了一条物理定律——只有大肥鱼落地，才能把另外三位震起来。
 
@@ -113,6 +121,8 @@ Miku-Long 从反重力（Antigravity）的 [**Obsidian Prism**](https://github.c
 
 ## 后续更新
 
+想让自己的智能体接着做，可以先看[《智能体二次开发指南》](docs/Agent-Guide.md)。里面有源码地图、测试和回退步骤，还有一个可以实际运行的「95% 变色提醒」练习。
+
 我自己的更新节奏大概就是——**更新不定时，定时不更新。**
 
 现在的功能还不算完善。比如，Codex 改了输入框布局，计数条就可能需要重新适配。一次打开多个窗口时，插件也可能暂时切回普通显示。
@@ -122,7 +132,7 @@ Miku-Long 从反重力（Antigravity）的 [**Obsidian Prism**](https://github.c
 ```text
 请基于 https://github.com/Just-Miku094/Miku-Long 的源码，给我做一个自用版。
 我想让四位桌宠偶尔在输入框上玩捉迷藏。
-请先看 README、AGENTS.md 和素材许可，保留已有设置、站位和互动，给新玩法加一个开关。
+请先看 README、AGENTS.md、docs/Agent-Guide.md 和素材许可，保留已有设置、站位和互动，给新玩法加一个开关。
 改完先在隔离配置里测试，再给我打一个本地安装包，附上改了什么和怎么回退。
 ```
 

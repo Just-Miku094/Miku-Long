@@ -19,7 +19,7 @@ $paths=@('Install.cmd','Install.ps1','Uninstall.ps1','Restore-Desktop.ps1','tool
     'marketplace\plugins\longlong-meter\.mcp.json','marketplace\plugins\longlong-meter\assets\dragon.png','marketplace\plugins\longlong-meter\skills\token-meter\SKILL.md',
     'vendor\webview2\Microsoft.Web.WebView2.Core.dll','vendor\webview2\Microsoft.Web.WebView2.Wpf.dll','vendor\webview2\WebView2Loader.dll',
     'vendor\webview2\LICENSE.txt','vendor\webview2\NOTICE.txt','assets\gijinka\sources.json','assets\gijinka\CREDITS.md')
-foreach($asset in 'Friends.gif','Meter.png','Mama.jpg','Miku-Long.png','Download.png','Install.png','Customize.png'){$paths+="docs\$asset"}
+foreach($asset in 'Friends.gif','Meter.png','Mama.jpg','Miku-Long.png','Download.png','Install.png','Customize.png','Agent-Guide.md','examples\threshold-95.patch'){$paths+="docs\$asset"}
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
 $dir=Join-Path $base 'release'
 New-Item -ItemType Directory -Path $dir -Force | Out-Null
