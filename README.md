@@ -20,7 +20,7 @@ Miku-Long 从反重力（Antigravity）的 [**Obsidian Prism**](https://github.c
 
 <img align="right" src="docs/Mama.jpg" width="118" height="118" alt="一只眼巴巴的小家伙在喊「妈妈…」">
 
-**这个插件由我和龙娘一同完成，采用的是「妈妈coding」。**
+**这个插件由我和龙娘一起完成(主要是龙娘)，采用的是「妈妈coding」。**
 
 什么是妈妈coding？就是对着屏幕喊一声「妈妈…」，请世界上最有母性的 GPT 妈妈来写代码。
 
