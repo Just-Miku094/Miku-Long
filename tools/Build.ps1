@@ -50,7 +50,7 @@ try{
         if($LASTEXITCODE){throw 'Checks failed'}
     }
     if($Target -in 'All','Interactions'){
-        & $csc @common @ui '/target:exe' "/out:$dest\Interactions.exe" '/main:Longlong.Meter' '/win32manifest:src\app.manifest' '/r:System.Management.dll' @companionAssets '/resource:src\Prism.js,Prism.js' '/resource:src\Prism.css,Prism.css' '/resource:src\Instrument.css,Instrument.css' '/resource:src\Panel.xaml,Panel.xaml' '/resource:src\Bar.xaml,Bar.xaml' 'src\Usage.cs' 'src\Source.cs' 'src\Placement.cs' 'src\Windows.cs' 'src\Composer.cs' 'src\Views.cs' 'src\Meter.cs' 'src\Layer.cs' 'src\Embed.cs' 'src\Program.cs' 'tests\Interactions.cs'
+        & $csc @common @ui '/target:exe' "/out:$dest\Interactions.exe" '/main:Longlong.Meter' '/win32manifest:src\app.manifest' '/r:System.Management.dll' @companionAssets '/resource:src\Prism.js,Prism.js' '/resource:src\Prism.css,Prism.css' '/resource:src\Instrument.css,Instrument.css' '/resource:src\Panel.xaml,Panel.xaml' '/resource:src\Bar.xaml,Bar.xaml' 'src\Usage.cs' 'src\Source.cs' 'src\Placement.cs' 'src\Windows.cs' 'src\Composer.cs' 'src\Views.cs' 'src\Meter.cs' 'src\DesktopEntry.cs' 'src\ClientPage.cs' 'src\Layer.cs' 'src\Embed.cs' 'src\Program.cs' 'tests\Interactions.cs'
         if($LASTEXITCODE){throw 'Interaction test build failed'}
         Copy-Item -LiteralPath 'src\App.config' -Destination "$dest\Interactions.exe.config" -Force
         & "$dest\Interactions.exe"
@@ -73,7 +73,7 @@ try{
     if($Target -in 'All','App'){
         $outName='LonglongMeter.exe'
         & (Join-Path $PSScriptRoot 'New-Icon.ps1') -Destination "$dest\meter.ico"
-        & $csc @common @ui '/target:winexe' "/win32icon:$dest\meter.ico" "/out:$dest\$outName" '/win32manifest:src\app.manifest' '/r:System.Management.dll' @companionAssets '/resource:src\Prism.js,Prism.js' '/resource:src\Prism.css,Prism.css' '/resource:src\Instrument.css,Instrument.css' '/resource:src\Panel.xaml,Panel.xaml' '/resource:src\Bar.xaml,Bar.xaml' 'src\Usage.cs' 'src\Source.cs' 'src\Placement.cs' 'src\Windows.cs' 'src\Composer.cs' 'src\Views.cs' 'src\Meter.cs' 'src\Layer.cs' 'src\Embed.cs' 'src\Program.cs'
+        & $csc @common @ui '/target:winexe' "/win32icon:$dest\meter.ico" "/out:$dest\$outName" '/win32manifest:src\app.manifest' '/r:System.Management.dll' @companionAssets '/resource:src\Prism.js,Prism.js' '/resource:src\Prism.css,Prism.css' '/resource:src\Instrument.css,Instrument.css' '/resource:src\Panel.xaml,Panel.xaml' '/resource:src\Bar.xaml,Bar.xaml' 'src\Usage.cs' 'src\Source.cs' 'src\Placement.cs' 'src\Windows.cs' 'src\Composer.cs' 'src\Views.cs' 'src\Meter.cs' 'src\DesktopEntry.cs' 'src\ClientPage.cs' 'src\Layer.cs' 'src\Embed.cs' 'src\Program.cs'
         if($LASTEXITCODE){throw 'Application build failed'}
         Copy-Item -LiteralPath 'src\App.config' -Destination "$dest\$outName.config" -Force
     }

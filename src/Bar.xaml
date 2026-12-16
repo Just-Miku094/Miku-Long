@@ -4,7 +4,7 @@
         BorderThickness="0.85" Padding="9,0,8,0" Cursor="Hand" SnapsToDevicePixels="True"
         TextElement.FontFamily="Segoe UI, Microsoft YaHei UI" TextElement.FontSize="12.6" TextElement.FontWeight="SemiBold"
         TextElement.Foreground="{DynamicResource Ink}" TextOptions.TextFormattingMode="Display" Language="zh-CN"
-        AutomationProperties.Name="龙龙 Token 计数器，单击查看当前会话">
+        AutomationProperties.Name="Miku-Long Token 计数器，单击查看当前会话">
   <Border.Resources>
     <Style TargetType="TextBlock">
       <Setter Property="VerticalAlignment" Value="Center"/>

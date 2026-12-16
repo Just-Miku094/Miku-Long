@@ -3,6 +3,7 @@
 *.ps1 text eol=lf
 *.webp binary
 *.png binary
+*.jpg binary
 *.gif binary
 *.ico binary
 *.dll binary

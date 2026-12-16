@@ -14,7 +14,7 @@ namespace Longlong {
     // A separate, transparent WPF surface, bound to only the visible Codex
     // conversation. It contains a blank local document and the bundled UI.
     internal sealed partial class CompanionLayer : IDisposable {
-        const string Caption="龙龙 · 会话桌宠";
+        const string Caption="Miku-Long · 会话桌宠";
         const string Api="globalThis.__longlongCodexPrism_2";
         const string Shell="<!doctype html><html lang='zh-CN'><meta charset='utf-8'>"+
             "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'\">"+
@@ -35,7 +35,11 @@ namespace Longlong {
         bool attached,preferNative=true;
         IntPtr priorFocus;
         internal bool Lost {get;private set;}
-        IntPtr rejected;
+        IntPtr rejected,checkedOwner,blockedOwner;
+        DateTime nextSurfaceCheck;
+        bool safetyFallback;
+        internal bool SafetyFallback{get{return safetyFallback;}}
+        internal bool AutoMode{get{return preferNative;}}
         internal bool Attached{get{return attached;}}
         Stats data;
         internal bool Exit {get;private set;}
@@ -48,10 +52,11 @@ namespace Longlong {
         internal static object Status(){
             IntPtr h=Desktop.FindMeter(Caption);
             if(h==IntPtr.Zero)return null;
-            return new {bounds=Desktop.MeterBounds(Caption),attached=Desktop.GetParent(h)!=IntPtr.Zero,ready=Get(h,"Ready")==1,open=Get(h,"Open")==1,
+            bool child=Desktop.GetParent(h)!=IntPtr.Zero;
+            return new {bounds=Desktop.MeterBounds(Caption),mode=child?"native":"follow",fallback=Get(h,"Fallback")==1?"composition":Get(h,"Fallback")==2?"attach":null,attached=child,ready=Get(h,"Ready")==1,open=Get(h,"Open")==1,
                 count=Get(h,"Count"),loaded=Get(h,"Loaded"),left=Get(h,"X"),top=Get(h,"Y"),width=Get(h,"Width"),
                 height=Get(h,"Height"),floor=Get(h,"Floor"),inline=Get(h,"Inline")==1,
-                frequency=Get(h,"Frequency"),pets=Get(h,"Pets")==1,carrying=Get(h,"Carry")==1};
+                frequency=Get(h,"Frequency"),pets=Get(h,"Pets")==1,carrying=Get(h,"Carry")==1,falling=Get(h,"Falling")};
         }
         static int Get(IntPtr h,string name){return Desktop.GetProp(h,"Longlong."+name).ToInt32();}
         void Mark(string name,int value){
@@ -125,7 +130,7 @@ namespace Longlong {
         static string Asset(string key){return LocalPage.Asset(key).Trim();}
         string SceneJson(){
             var box=Json.Parse(Json.Dump(scene));box["dark"]=dark;box["typing"]=false;
-            box["attached"]=attached;box["fallback"]=preferNative&&!attached&&owner!=IntPtr.Zero&&rejected==owner;
+            box["attached"]=attached;box["fallback"]=safetyFallback;
             return Json.Dump(box);
         }
         async void Mounted(object sender,CoreWebView2NavigationCompletedEventArgs e){
@@ -180,12 +185,12 @@ namespace Longlong {
                     Mark("Count",(int)report.Number("count",0));Mark("Loaded",(int)report.Number("loaded",0));
                     Mark("Pets",Object.Equals(report.Value("pets"),true)?1:0);
                     Mark("Frequency",report.Str("frequency")=="rare"?1:report.Str("frequency")=="often"?3:2);
-                    Mark("Carry",Object.Equals(report.Value("carry"),true)?1:0);
+                    Mark("Carry",Object.Equals(report.Value("carry"),true)?1:0);Mark("Falling",(int)report.Number("falling",0));
                 }
                 var state=message.Map("state");if(state==null)return;
                 if(state.Map("prefs")!=null){
                     bool native=state.Map("prefs").Str("mount")!="follow";
-                    if(native!=preferNative){preferNative=native;rejected=IntPtr.Zero;}
+                    if(native!=preferNative){preferNative=native;rejected=IntPtr.Zero;nextSurfaceCheck=DateTime.MinValue;}
                     if(!test)PanelOptions.Save(state.Map("prefs"));
                     Send(new {saved=state.Number("revision")});
                 }
@@ -226,6 +231,22 @@ namespace Longlong {
             lastBox=null;
             return true;
         }
+        internal void ChooseSurface(IntPtr handle,bool composited){
+            if(checkedOwner!=handle){checkedOwner=handle;blockedOwner=rejected=IntPtr.Zero;}
+            // During a resize the D3D child can disappear briefly. Avoid switching
+            // back to the covered child surface for the lifetime of this host.
+            if(composited)blockedOwner=handle;
+            var goal=preferNative&&blockedOwner!=handle?handle:IntPtr.Zero;
+            bool previous=attached;
+            if(Desktop.GetParent(hwnd)!=goal&&(goal==IntPtr.Zero||goal!=rejected)){
+                if(!DockTo(goal)&&attached){
+                    if(goal==IntPtr.Zero||!DockTo(IntPtr.Zero))throw new InvalidOperationException("Cannot release old desktop");
+                }
+            }
+            safetyFallback=preferNative&&!attached;
+            Mark("Fallback",!safetyFallback?0:blockedOwner==handle?1:2);
+            if(previous!=attached&&open)Send(new {command="close"});
+        }
         internal bool Present(IntPtr handle,Desktop.RECT box,double dpi,SceneBox position,Stats usage,bool night,bool reveal){
             if(disposed||Failed||Lost||position==null)return false;
             owner=handle;active=true;dark=night;scene=position;data=usage;
@@ -236,15 +257,10 @@ namespace Longlong {
                 return false;
             }
             try{
-                if(handle!=IntPtr.Zero){
-                    var goal=preferNative?owner:IntPtr.Zero;
-                    if(Desktop.GetParent(hwnd)!=goal&&(goal==IntPtr.Zero||goal!=rejected)){
-                        bool previous=attached;
-                        if(!DockTo(goal)&&attached){
-                            if(goal==IntPtr.Zero||!DockTo(IntPtr.Zero))throw new InvalidOperationException("Cannot release old desktop");
-                        }
-                        if(previous!=attached&&open)Send(new {command="close"});
-                    }
+                if(handle!=IntPtr.Zero && (checkedOwner!=handle||DateTime.UtcNow>=nextSurfaceCheck||
+                    !window.IsVisible||(!attached&&preferNative&&blockedOwner!=handle&&rejected!=handle))){
+                    ChooseSurface(handle,Desktop.CompositedHost(handle));
+                    nextSurfaceCheck=DateTime.UtcNow.AddMilliseconds(650);
                 }
                 if(Math.Abs(scene.zoom-lastZoom)>.002){
                     lastZoom=scene.zoom;browser.ZoomFactor=lastZoom;

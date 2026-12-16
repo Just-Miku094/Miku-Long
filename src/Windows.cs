@@ -102,13 +102,26 @@ namespace Longlong {
             var app=Find();
             return app==IntPtr.Zero?IntPtr.Zero:FindWindowEx(app,IntPtr.Zero,null,caption);
         }
+        // DirectComposition can place the renderer over ALL child windows. The child
+        // can still be visible to User32 and win hit tests, yet never reach the screen.
+        // Test the host before attaching and when it acquires a GPU surface later.
+        // No screenshots, editor text, process arguments or host writes are needed.
+        internal static bool CompositedHost(int extendedStyle,bool hasD3D) {
+            const int NoRedirectionBitmap=0x00200000;
+            return (extendedStyle&NoRedirectionBitmap)!=0||hasD3D;
+        }
+        internal static bool CompositedHost(IntPtr host) {
+            if(!Exists(host))return false;
+            int style=GetWindowLong(host,-20);
+            return CompositedHost(style,FindWindowEx(host,IntPtr.Zero,"Intermediate D3D Window",null)!=IntPtr.Zero);
+        }
         // Change only the plugin's own window. The host is never subclassed or restyled.
         internal static bool SetContainer(IntPtr child,IntPtr host){
             const int style=-16,childFlag=0x40000000,popupFlag=unchecked((int)0x80000000);
             if(child==IntPtr.Zero||Pid(child)!=(uint)Process.GetCurrentProcess().Id||child==host)return false;
             if(GetParent(child)==host)return true;
             if(host!=IntPtr.Zero){
-                if(!Exists(host))return false;
+                if(!Exists(host)||CompositedHost(host))return false;
                 try{
                     var a=GetWindowDpiAwarenessContext(child);var b=GetWindowDpiAwarenessContext(host);
                     if(a==IntPtr.Zero||b==IntPtr.Zero||!AreDpiAwarenessContextsEqual(a,b))return false;

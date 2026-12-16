@@ -62,7 +62,7 @@
       if(m.inspect&&s?.companions){
         const c=s.companions;
         channel.postMessage({report:{count:c.count,loaded:c.members.filter(h=>h.ready).length,
-          pets:c.enabled,frequency:c.frequency,carry:c.carrying||c.falling>0}});
+          pets:c.enabled,frequency:c.frequency,carry:c.carrying,falling:c.falling}});
       }
     },{signal});
   }

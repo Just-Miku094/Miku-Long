@@ -11,11 +11,11 @@ using System.Collections.Generic;
 using System.Reflection;
 using Obj=System.Collections.Generic.Dictionary<string,object>;
 
-[assembly: AssemblyTitle("龙龙 · Token 计数器")]
-[assembly: AssemblyCompany("龙龙")]
-[assembly: AssemblyProduct("Longlong Codex Meter")]
-[assembly: AssemblyVersion("2.10.0.0")]
-[assembly: AssemblyFileVersion("2.10.0.0")]
+[assembly: AssemblyTitle("Miku-Long · Token 计数器")]
+[assembly: AssemblyCompany("Miku-Long")]
+[assembly: AssemblyProduct("Miku-Long")]
+[assembly: AssemblyVersion("2.11.0.0")]
+[assembly: AssemblyFileVersion("2.11.0.0")]
 
 namespace Longlong {
     internal static class Program {
@@ -90,7 +90,7 @@ namespace Longlong {
                         if(method=="initialize") {
                             string v=p.Str("protocolVersion");
                             if(v!="2025-11-25" && v!="2025-06-18" && v!="2025-03-26" && v!="2024-11-05") v="2025-06-18";
-                            result=Response(id,new {protocolVersion=v,capabilities=new {tools=new {}},serverInfo=new {name="longlong-meter",version="2.10.0"}});
+                            result=Response(id,new {protocolVersion=v,capabilities=new {tools=new {}},serverInfo=new {name="longlong-meter",version="2.11.0"}});
                         } else if(method=="ping") result=Response(id,new {});
                         else if(method=="tools/list") result=Response(id,Tools());
                         else if(method=="tools/call") {
@@ -115,13 +115,23 @@ namespace Longlong {
             var prefs=Preferences.Load();
             var guide=valid ? new Composer().Find(hwnd,r,scale,prefs.Compact,true) : null;
             var pos=valid ? Layout.Position((r.R-r.L)/scale,(r.B-r.T)/scale,prefs,522,guide==null || guide.Kind=="menu" ? Anchor.Fallback((r.R-r.L)/scale) : guide) : new Layout();
-            Print(new {running=Running(),found=valid,visible=Desktop.Visible(hwnd),foreground=hwnd!=IntPtr.Zero && Desktop.GetForegroundWindow()==hwnd,dpi=scale,locator=guide==null ? "fallback":guide.Kind,scene=guide==null?null:guide.Scene,layer=CompanionLayer.Status(),bar=pos,actualBar=Desktop.MeterBounds("龙龙 · Token 计数器"),actualPanel=Desktop.MeterBounds("当前会话 · Tokens"),paused=Suppressed(hwnd),theme=prefs.Theme,route=new Source(Source.Home).Get().PublicData()});
+            Print(new {running=Running(),found=valid,visible=Desktop.Visible(hwnd),foreground=hwnd!=IntPtr.Zero && Desktop.GetForegroundWindow()==hwnd,dpi=scale,locator=guide==null ? "fallback":guide.Kind,scene=guide==null?null:guide.Scene,layer=ComposerLink.Status()??CompanionLayer.Status(),bar=pos,actualBar=Desktop.MeterBounds("Miku-Long · Token 计数器"),actualPanel=Desktop.MeterBounds("当前会话 · Tokens"),paused=Suppressed(hwnd),theme=prefs.Theme,route=new Source(Source.Home).Get().PublicData()});
             return valid?0:1;
         }
         [STAThread]
         static int Main(string[] args) {
             try {
                 if(args.Contains("--mcp")) return Stdio();
+                if(args.Length==1&&args[0]=="--check-desktop"){Print(DesktopEntry.Check());return 0;}
+                if(args.Length==1&&args[0]=="--embedded-status"){
+                    var status=ComposerLink.Status();
+                    Print(new {connected=status!=null,mounted=status!=null&&Object.Equals(Json.Parse(Json.Dump(status)).Value("ready"),true)});return 0;
+                }
+                if(args.Length==1&&args[0]=="--open-codex"){
+                    DesktopEntry.SelectHome();
+                    DesktopEntry.Open();
+                    args=new[]{"--auto"};
+                }
                 if(args.Contains("--json")) {
                     int at=Array.IndexOf(args,"--thread");
                     var s=new Source(Source.Home).Get(at>=0 && at+1<args.Length ? args[at+1] : null);

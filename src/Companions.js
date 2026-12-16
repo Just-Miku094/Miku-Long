@@ -299,7 +299,7 @@
     let bmp;
     try{
       if(!fullArt){
-        credit.textContent='贴图原作 CrossPet · 动作改编 龙龙';
+        credit.textContent='贴图原作 CrossPet · 动作改编 Miku-Long';
         rights.textContent='CC BY-NC-SA 4.0 · 署名 · 非商业 · 相同方式共享';
         const frame=art.key(i,['social3','social2','social6','social7'][j]);
         art.prime(frame);

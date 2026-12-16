@@ -1,6 +1,6 @@
 {
   "name": "longlong-local",
-  "interface": { "displayName": "龙龙 · 本机插件" },
+  "interface": { "displayName": "Miku-Long · 本机插件" },
   "plugins": [
     {
       "name": "longlong-meter",

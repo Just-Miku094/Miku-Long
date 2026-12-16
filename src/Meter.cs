@@ -21,6 +21,8 @@ namespace Longlong {
         bool refreshAnchor,requestedAfterMove;
 
         CompanionLayer layer;
+        ComposerLink embedded;
+        bool composerEnabled,wantComposer;
         bool layerUnavailable;
         Anchor anchor;
         bool locating;
@@ -51,7 +53,7 @@ namespace Longlong {
         }
         public Meter(EventWaitHandle open,EventWaitHandle stop,bool diagnostic) {
             show=open; quit=stop; verify=diagnostic;
-            bar=WindowFor("龙龙 · Token 计数器",views.Bar,false);
+            bar=WindowFor("Miku-Long · Token 计数器",views.Bar,false);
             pop=WindowFor("当前会话 · Tokens",views.Panel,true);
             barId=Desktop.Init(bar,true); popId=Desktop.Init(pop,false);
             views.Action("Close").Click+=delegate { HidePop(); };
@@ -71,6 +73,8 @@ namespace Longlong {
             timer.Tick+=delegate { Tick(); };
             timer.Interval=TimeSpan.FromMilliseconds(140);
             if(verify) return;
+            composerEnabled=DesktopEntry.Enabled;
+            wantComposer=composerEnabled&&DesktopEntry.PreferComposer();
             motion=new WindowMotion(HostMoving);
             timer.Start(); Tick();
         }
@@ -153,6 +157,7 @@ namespace Longlong {
             if(closing) return;
             closing=true;timer.Stop();
             if(motion!=null)motion.Dispose();
+            if(embedded!=null){embedded.Dispose();embedded=null;}
 
             if(layer!=null){layer.Dispose();layer=null;}
             if(manual && !verify) Program.RememberExit(target);
@@ -164,7 +169,13 @@ namespace Longlong {
             if(quit.WaitOne(0)) { Stop(false);return; }
 
             if(layer!=null&&layer.Lost){layer.Dispose();layer=null;anchor=null;refreshAnchor=true;nextPosition=0;}
-            if(layer!=null && layer.Exit){Stop(true);return;}
+            if((layer!=null&&layer.Exit)||(embedded!=null&&embedded.Exit)){Stop(true);return;}
+            if(composerEnabled){
+                if(layer!=null&&layer.Ready)wantComposer=layer.AutoMode;
+                if(embedded!=null&&embedded.Follow)wantComposer=false;
+                if(!wantComposer&&embedded!=null){embedded.Dispose();embedded=null;}
+                if(wantComposer&&embedded==null)embedded=new ComposerLink(barId);
+            }
             bool requested=show.WaitOne(0)||requestedAfterMove;requestedAfterMove=false;
             var fg=Desktop.GetForegroundWindow(); bool ours=Desktop.Pid(fg)==myPid;
             if(requested || now>=nextLookup && (!Desktop.Exists(target) || fg!=target && !ours)) {
@@ -176,13 +187,23 @@ namespace Longlong {
                 nextLookup=now+1650;
             }
             if(!Desktop.Exists(target)) {
-
+                if(embedded!=null)embedded.Window(0,false);
                 HideAll();
                 if(absentSince<0) absentSince=now;
                 if(now-absentSince>(everVisible ? 8000 : 45000)) {Stop(false);return;}
                 timer.Interval=TimeSpan.FromMilliseconds(550);return;
             }
             absentSince=-1;
+            if(embedded!=null){
+                embedded.Window(Desktop.Pid(target),requested);
+                if(embedded.Active){
+                    everVisible=true;
+                    if(layer!=null){layer.Dispose();layer=null;}
+                    if(bar.IsVisible||pop.IsVisible)HideAll();
+                    timer.Interval=TimeSpan.FromMilliseconds(135);
+                    return;
+                }
+            }
             bool active=fg==target || ours && (pop.IsVisible || held || menu!=null && menu.IsOpen || layer!=null&&layer.Owns(fg));
             if(!Desktop.Visible(target) || !active) {
                 HideAll();

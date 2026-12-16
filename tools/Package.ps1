@@ -13,17 +13,17 @@ $images=@($files | Where-Object {$_ -like '*.webp'})
 if($images.Count -ne 46 -or $images -contains 'gpt-angles.webp' -or $images -contains 'gpt.webp'){
     throw 'Build the public source tree with 26 stickers and 20 action sheets, without private portraits.'
 }
-$paths=@('Install.cmd','Install.ps1','Uninstall.ps1','README.md','AGENTS.md','LICENSE','THIRD_PARTY_NOTICES.md','CC-BY-NC-SA-4.0.txt',
+$paths=@('Install.cmd','Install.ps1','Uninstall.ps1','Restore-Desktop.ps1','tools\DesktopShortcut.ps1','Bind-Desktop.cmd','Restore-Desktop.cmd','README.md','AGENTS.md','LICENSE','THIRD_PARTY_NOTICES.md','CC-BY-NC-SA-4.0.txt',
     'artifacts\bin\LonglongMeter.exe','artifacts\bin\LonglongMeter.exe.config','tools\Get-CodexExecutable.ps1','tools\Verify-WebView.ps1',
     'marketplace\.agents\plugins\marketplace.json','marketplace\plugins\longlong-meter\.codex-plugin\plugin.json',
     'marketplace\plugins\longlong-meter\.mcp.json','marketplace\plugins\longlong-meter\assets\dragon.png','marketplace\plugins\longlong-meter\skills\token-meter\SKILL.md',
     'vendor\webview2\Microsoft.Web.WebView2.Core.dll','vendor\webview2\Microsoft.Web.WebView2.Wpf.dll','vendor\webview2\WebView2Loader.dll',
     'vendor\webview2\LICENSE.txt','vendor\webview2\NOTICE.txt','assets\gijinka\sources.json','assets\gijinka\CREDITS.md')
-foreach($asset in 'Friends.gif','Meter.png'){$paths+="docs\$asset"}
+foreach($asset in 'Friends.gif','Meter.png','Mama.jpg','Miku-Long.png','Download.png','Install.png','Customize.png'){$paths+="docs\$asset"}
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
 $dir=Join-Path $base 'release'
 New-Item -ItemType Directory -Path $dir -Force | Out-Null
-$name="Longlong-Codex-Meter-$version"
+$name="Miku-Long-$version"
 $zip=Join-Path $dir "$name.zip"
 $stream=[IO.File]::Open($zip,[IO.FileMode]::Create)
 $archive=[IO.Compression.ZipArchive]::new($stream,[IO.Compression.ZipArchiveMode]::Create,$false)

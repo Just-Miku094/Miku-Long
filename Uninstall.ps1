@@ -4,7 +4,7 @@ $ErrorActionPreference='Stop'
 $root=if($env:CODEX_HOME){$env:CODEX_HOME}else{Join-Path $env:USERPROFILE '.codex'}
 $base=[IO.Path]::GetFullPath((Join-Path $root 'plugins\marketplaces\longlong-local'))
 $meta=Join-Path $base 'longlong-meter.install.json'
-if(!(Test-Path -LiteralPath $meta -PathType Leaf)){Write-Output '没有找到龙龙计数器安装记录。';return}
+if(!(Test-Path -LiteralPath $meta -PathType Leaf)){Write-Output '没有找到 Miku-Long 安装记录。';return}
 $id='longlong-meter@longlong-local'
 if((Get-Content -LiteralPath $meta -Raw | ConvertFrom-Json).pluginId -ne $id){throw '安装标识不匹配。'}
 . (Join-Path $base 'Get-CodexExecutable.ps1')
@@ -15,6 +15,10 @@ $app=Join-Path $bundle 'LonglongMeter.exe'
 $version=(Get-Content -LiteralPath $meta -Raw | ConvertFrom-Json).version
 if($version -notmatch '^\d+\.\d+\.\d+$'){throw '无效的插件版本。'}
 $installed=Join-Path $root "plugins\cache\longlong-local\longlong-meter\$version\LonglongMeter.exe"
+if(Test-Path -LiteralPath "$base\desktop-binding.json" -PathType Leaf){
+    . (Join-Path $base 'DesktopShortcut.ps1')
+    $null=Restore-MeterDesktopEntry $base $installed
+}
 if((Test-Path -LiteralPath $installed) -and @(Get-Process -Name LonglongMeter -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq $installed}).Count -gt 0){
     & $installed --exit | Out-Null
     Start-Sleep -Milliseconds 800
@@ -42,7 +46,7 @@ if(Test-Path -LiteralPath $link) {
 }
 $files=@($app,"$app.config","$bundle\.mcp.json","$bundle\.codex-plugin\plugin.json","$bundle\skills\token-meter\SKILL.md","$bundle\assets\meter.svg","$bundle\assets\dragon.png","$dest\.agents\plugins\marketplace.json","$base\preferences.json","$base\exit-session.txt","$base\error.log","$base\Get-CodexExecutable.ps1","$base\Uninstall.ps1",$meta)
 $files+=@("$base\meter-appearance.json","$base\meter-appearance.json.new","$bundle\assets\CREDITS.md","$bundle\assets\sources.json")
-$files+=@("$base\layer-error.log","$base\layer-error.log.new")
+$files+=@("$base\DesktopShortcut.ps1","$base\Restore-Desktop.ps1","$base\layer-error.log","$base\layer-error.log.new")
 foreach($name in 'Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.Wpf.dll','WebView2Loader.dll'){$files+=Join-Path $bundle $name}
 foreach($name in 'WebView2-LICENSE.txt','WebView2-NOTICE.txt','LICENSE','THIRD_PARTY_NOTICES.md','CC-BY-NC-SA-4.0.txt'){$files+=Join-Path "$bundle\assets" $name}
 foreach($file in $files){
@@ -53,4 +57,4 @@ foreach($file in $files){
 foreach($dir in @("$bundle\.codex-plugin","$bundle\assets","$bundle\skills\token-meter","$bundle\skills",$bundle,"$dest\plugins","$dest\.agents\plugins","$dest\.agents",$base)){
     if((Test-Path -LiteralPath $dir -PathType Container) -and !(Get-ChildItem -LiteralPath $dir -Force | Select-Object -First 1)){[IO.Directory]::Delete($dir,$false)}
 }
-Write-Output '龙龙 Token 计数器已卸载。'
+Write-Output 'Miku-Long 已卸载。'

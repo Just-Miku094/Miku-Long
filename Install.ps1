@@ -1,8 +1,18 @@
 ﻿[CmdletBinding()]
-param([switch]$TestInstall,[switch]$Rebuild)
+param([switch]$TestInstall,[switch]$Rebuild,[switch]$BindDesktop,[switch]$ConfirmDesktop)
+if($TestInstall -and ($BindDesktop -or $ConfirmDesktop)){throw '隔离安装不会修改真实的桌面快捷方式。'}
 $ErrorActionPreference='Stop'
+if($ConfirmDesktop){
+    Write-Host '绑定现有的 Codex 桌面图标，保留原文件备份。不会加入 Windows 登录启动项。'
+    Write-Host '用这个图标启动时，计数器会通过本机调试连接嵌入输入框。'
+    Write-Warning '同机其他程序可能读取或操作客户端。请只在可信电脑上使用。完全退出客户端才会关闭本次连接。'
+    Write-Host '可运行 Restore-Desktop.cmd 恢复原图标。'
+    if((Read-Host '是否安装并绑定桌面图标？输入 Y 继续，直接回车取消') -notmatch '^[yY]$'){return}
+    $BindDesktop=$true
+}
 . (Join-Path $PSScriptRoot 'tools\Get-CodexExecutable.ps1')
 $cli=Get-CodexExecutable
+. (Join-Path $PSScriptRoot 'tools\DesktopShortcut.ps1')
 $id='longlong-meter@longlong-local'
 $market='longlong-local'
 $src=Join-Path $PSScriptRoot 'marketplace'
@@ -53,6 +63,27 @@ try {
     $dest=Join-Path $codexRoot 'plugins\marketplaces\longlong-local'
     $sourcePlugin=Join-Path $dest 'plugins\longlong-meter'
     $marker=Join-Path $dest 'longlong-meter.install.json'
+    $binding=$null
+    if(!$TestInstall){
+        $binding=Get-MeterDesktopRecord $dest
+        if($BindDesktop -or $binding){
+            $appDirectory=Split-Path (Split-Path $cli -Parent) -Parent
+            if($appDirectory -notmatch '\\WindowsApps\\OpenAI\.Codex_[^\\]+__2p2nqsd0c76g0\\app$'){throw '绑定桌面入口需要 Windows 商店版 Codex。'}
+            $gui=Join-Path $appDirectory 'ChatGPT.exe'
+            if(!(Test-Path -LiteralPath $gui)){$gui=Join-Path $appDirectory 'Codex.exe'}
+            if(!(Test-Path -LiteralPath $gui -PathType Leaf)){throw '未找到 Codex 桌面应用。'}
+            $desktop=[Environment]::GetFolderPath('DesktopDirectory')
+            if(!$binding){$null=Get-MeterOfficialShortcut $desktop}
+            else{
+                $savedLink=Join-Path $desktop $binding.name
+                $cacheExe=Join-Path $codexRoot "plugins\cache\$market\longlong-meter\$version\LonglongMeter.exe"
+                if(!(Test-Path -LiteralPath $savedLink -PathType Leaf) -or
+                   ((Get-FileHash -LiteralPath $savedLink).Hash -ne $binding.original -and !(Test-MeterDesktopTarget $savedLink $cacheExe))){
+                    throw '桌面快捷方式已移走或另有修改，已保留现有文件。请先检查插件的桌面绑定。'
+                }
+            }
+        }
+    }
     $prior=Join-Path $codexRoot 'longlong-meter'
     $priorMarker=Join-Path $prior 'longlong-meter.install.json'
     $migrate=(Test-Path -LiteralPath $priorMarker -PathType Leaf) -and (Get-Content -LiteralPath $priorMarker -Raw | ConvertFrom-Json).pluginId -eq $id
@@ -96,7 +127,7 @@ try {
     if($TestInstall){$runtimeEnv.LONGLONG_NO_UI='1'}
     $mcp.mcpServers.longlong_meter | Add-Member -NotePropertyName env -NotePropertyValue $runtimeEnv -Force
     [IO.File]::WriteAllText("$sourcePlugin\.mcp.json",($mcp | ConvertTo-Json -Depth 8),$enc)
-    Copy-Item -LiteralPath "$PSScriptRoot\tools\Get-CodexExecutable.ps1","$PSScriptRoot\Uninstall.ps1" -Destination $dest -Force
+    Copy-Item -LiteralPath "$PSScriptRoot\tools\Get-CodexExecutable.ps1","$PSScriptRoot\tools\DesktopShortcut.ps1","$PSScriptRoot\Restore-Desktop.ps1","$PSScriptRoot\Uninstall.ps1" -Destination $dest -Force
     if($migrate){
         foreach($name in @('preferences.json','exit-session.txt')){
             if((Test-Path -LiteralPath "$prior\$name" -PathType Leaf) -and !(Test-Path -LiteralPath "$dest\$name")){
@@ -112,7 +143,13 @@ try {
         if($marketInfo.marketplaceName -ne $market){throw '本机插件目录未成功注册。'}
         if(!$TestInstall){
             & "$bin\LonglongMeter.exe" --exit | Out-Null
-            Start-Sleep -Milliseconds 850
+            for($i=0;$i -lt 25;$i++){
+                Start-Sleep -Milliseconds 120
+                $busy=$false
+                try{$mutex=[Threading.Mutex]::OpenExisting('Local\Longlong.CodexMeter.1.Instance');$busy=$true;$mutex.Dispose()}catch [Threading.WaitHandleCannotBeOpenedException]{}
+                if(!$busy){break}
+            }
+            if($busy){throw '计数器正在退出，请稍后重试。'}
         }
         $entry=Invoke-MeterPluginCommand @('plugin','add',$id,'--json')
     }catch{
@@ -152,7 +189,14 @@ try {
                 $linkOk=$shell.CreateShortcut($linkPath).TargetPath -eq $app
             }
         }
-        Start-Process -FilePath $app -ArgumentList '--auto' -WorkingDirectory $defaultCache -WindowStyle Hidden | Out-Null
+        try{
+            if($BindDesktop -or $binding){
+                $desktopEntry=Set-MeterDesktopEntry $dest $app $gui
+                if($BindDesktop){Set-MeterAutomaticDisplay $dest}
+            }
+        }finally{
+            Start-Process -FilePath $app -ArgumentList '--auto' -WorkingDirectory $defaultCache -WindowStyle Hidden | Out-Null
+        }
         Start-Sleep -Milliseconds 1800
         for($attempt=0;$attempt -lt 6;$attempt++){
             $diag=& $app --diagnose | Out-String | ConvertFrom-Json
@@ -161,9 +205,12 @@ try {
         }
         $processOk=@(Get-Process -Name LonglongMeter -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq $app}).Count -gt 0
         if(!$diag.running -or !$processOk){throw '已安装，计数器尚未运行。'}
+        if($desktopEntry -and $diag.found -and $diag.layer.mode -ne 'composer'){
+            Write-Host '已绑定桌面图标。若本次以普通方式启动，请在任务结束后完全退出 Codex，再从桌面的图标打开。'
+        }
         if($migrate){Remove-MeterOldSource $prior}
     }
     $position=if($TestInstall){'test'}elseif($diag.layer.ready){if($diag.layer.inline){'inline'}else{'line/top'}}elseif($diag.actualBar.visible){'basic'}else{'waiting'}
-    [PSCustomObject]@{Plugin=$entry.pluginId;Version=$version;Enabled=$true;Bridge=$bridge.name;Cached=$entry.installedPath;Executable=$app;ShortcutTargetsCache=$linkOk;ProcessFromCache=$processOk;Desktop=$diag.found;Running=$diag.running;Foreground=$diag.foreground;Scale=$diag.dpi;LayerReady=$diag.layer.ready;WindowAttached=$diag.layer.attached;PetsLoaded=$diag.layer.loaded;Position=$position;Visible=($diag.layer.bounds.visible -or $diag.actualBar.visible);PriorSourceRemaining=(Test-Path -LiteralPath $prior)}
+    [PSCustomObject]@{Plugin=$entry.pluginId;Version=$version;Enabled=$true;Bridge=$bridge.name;Cached=$entry.installedPath;Executable=$app;ShortcutTargetsCache=$linkOk;ProcessFromCache=$processOk;Desktop=$diag.found;Running=$diag.running;Foreground=$diag.foreground;Scale=$diag.dpi;LayerReady=$diag.layer.ready;WindowAttached=$diag.layer.attached;DisplayMode=$diag.layer.mode;Fallback=$diag.layer.fallback;DesktopEntry=$desktopEntry;PetsLoaded=$diag.layer.loaded;Position=$position;Visible=($diag.layer.bounds.visible -or $diag.actualBar.visible);PriorSourceRemaining=(Test-Path -LiteralPath $prior)}
 } finally {$env:CODEX_HOME=$oldHome}
 

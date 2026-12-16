@@ -4,11 +4,12 @@
 
 ## 安装并确认
 
-1. 在当前用户下操作，遵守已有 `CODEX_HOME`。先看 `Install.ps1` 和 `tools/Get-CodexExecutable.ps1`。检查正式包的 SHA-256 和来源，不执行来历不明的副本。
-2. [最新正式版](https://github.com/Just-Miku094/codex-token-meter/releases/latest) 解压后在项目根目录运行 `.\Install.ps1`。如果是源码仓库，同一脚本在缺少程序时会编译。使用 `-Rebuild` 重新编译本地改动。预编译包不含编译脚本。
-3. 安装器会用 Codex 自带的 CLI 注册 `longlong-local` 和 `longlong-meter@longlong-local`，生成当前用户的绝对 MCP 路径，并核对实际缓存。不要把一台机器生成的 `.mcp.json` 复制给另一位用户。不要改动官方入口、开启调试端口、更改系统执行策略或取用用户凭证。
-4. 检查结果中的 Enabled、Bridge 和 Running。当前没有本地会话或窗口不在前台时，界面可以处于 waiting。进入本地会话后，程序应在工具栏空隙、独立行或顶栏显示。attached 为真表示通过系统子窗口连接。两种显示方式都可以右键计数条，在“窗口连接”中切换。若用户手动退出过本次计数器，请用插件的 `show_meter` 恢复。不要强关正在处理任务的客户端。
-5. 只报告必要状态。不要公开会话内容、完整诊断结果、路径、设置、截图或日志。卸载由用户提出后，保存工作、关闭客户端，再运行 `.\Uninstall.ps1`。
+1. 在当前用户下操作，遵守已有 `CODEX_HOME`。先看 `Install.ps1`、`tools/Get-CodexExecutable.ps1` 和 `tools/DesktopShortcut.ps1`。从[项目正式发布页](https://github.com/Just-Miku094/Miku-Long/releases/latest)取得安装包和校验文件。用 `Get-FileHash` 校验 SHA-256，检查来源并完整解压。不要运行来历不明的副本。
+2. **用户明确选择输入框内嵌并已知晓风险时，直接运行 `.\Install.ps1 -BindDesktop`。** 该方式在可信个人电脑上使用。它备份并绑定当前用户已有的商店版 Codex 桌面快捷方式。以后从此图标启动时会在本机启用调试连接，其他本机程序可能通过连接查看或操作客户端。仅点击启动，不加 Windows 登录自启。普通安装运行 `.\Install.ps1`，更新会保留已有选择。源码树缺少程序时会编译。使用 `-Rebuild` 重新编译本地改动。预编译包不含编译脚本。
+3. 安装器用 Codex 自带的 CLI 注册 `longlong-local` 和 `longlong-meter@longlong-local`，生成当前用户的绝对 MCP 路径，并核对实际缓存。不要把一台机器生成的 `.mcp.json` 复制给另一位用户。不要更改官方应用文件、任务栏、系统执行策略或取用用户凭证。
+4. 检查返回的 `Enabled`、`Bridge`、`Running` 和 `DesktopEntry`。在可见的本地会话中复查 `DisplayMode` 与 `Position`。若当前 Codex 已普通启动，请用户保存工作、从菜单或托盘完全退出，再点绑定的桌面图标。不要强关正在工作的客户端。若只能确认绑定成功，应说明仍需重开后验证，不要把已启用写成已嵌入。
+5. `composer` 表示已接入输入框，`native` 表示 Windows 子窗口，`follow` 表示独立跟随。普通启动时如检测到可能遮住控件的硬件合成窗口，会使用独立跟随。确认计数条可见且未遮挡按钮。若启用了桌宠，核对 `loaded` 和 `count`。窗口不在前台或还没有输入框时可能显示 waiting。若用户手动退出过本次计数器，请用插件的 `show_meter` 恢复。
+6. 只报告必要状态。不要公开会话内容、完整诊断结果、路径、设置、截图或日志。解除绑定运行 `.\Restore-Desktop.ps1`，完全退出 Codex 才能结束已打开的调试连接。卸载由用户提出后，保存工作、关闭客户端，再运行 `.\Uninstall.ps1`。
 
 ## 可选的本地检查
 
@@ -21,7 +22,7 @@ $version = (Get-Content .\marketplace\plugins\longlong-meter\.codex-plugin\plugi
 $app = Join-Path $root "plugins\cache\longlong-local\longlong-meter\$version\LonglongMeter.exe"
 $state = & $app --diagnose | Out-String | ConvertFrom-Json
 $state | Select-Object running,found,foreground,locator
-$state.layer | Select-Object ready,loaded,count,inline,attached
+$state.layer | Select-Object ready,loaded,count,inline,mode,attached,fallback
 ```
 
 ## 仅源码仓库
@@ -30,6 +31,7 @@ $state.layer | Select-Object ready,loaded,count,inline,attached
 
 ```powershell
 . .\tools\Get-CodexExecutable.ps1
+& .\tests\DesktopEntry.ps1
 node .\tests\CheckServer.cjs (Get-CodexExecutable)
 if ($LASTEXITCODE) { throw 'MCP verification failed' }
 foreach ($case in 'Motion','Workspace','Party','Activity','Bumps','Flight','Drops','Team','Prism','Dragon','Installed') {
@@ -38,4 +40,4 @@ foreach ($case in 'Motion','Workspace','Party','Activity','Bumps','Flight','Drop
 }
 ```
 
-`.\tools\Package.ps1` 只接收公开素材构建。发布前核对插件版本、代码许可、第三方声明、头像、图集、校验文件和安装包内容。不要提交本机缓存、原始参考图、生成器临时文件、运行日志、安装目录或凭据。
+`.\tools\Package.ps1` 只接收公开素材构建。打包前核对插件版本、代码许可、第三方声明、头像、图集、校验文件和安装包内容。不要提交本机缓存、原始参考图、生成器临时文件、运行日志、安装目录或凭据。

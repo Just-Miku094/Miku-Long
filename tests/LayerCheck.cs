@@ -77,6 +77,29 @@ namespace Longlong {
         };
         return app.Run(hostWin);
     }
+    async Task TestComposition(SceneBox box,Stats sample){
+        Assert(!Desktop.CompositedHost(0x40100,false),"ordinary child host remains supported");
+        Assert(Desktop.CompositedHost(0x240100,false)&&Desktop.CompositedHost(0,true),"detect GPU style or D3D child");
+        var spec=new System.Windows.Interop.HwndSourceParameters("Meter offscreen composition test"){
+            WindowStyle=unchecked((int)0x80000000),ExtendedWindowStyle=0x00200000,Width=1100,Height=840};
+        spec.SetPosition(-24000,-24000);
+        using(var host=new System.Windows.Interop.HwndSource(spec)){
+            var parent=host.Handle;
+            Desktop.RECT r;double d;
+            Assert(Desktop.Bounds(parent,out r,out d)&&Desktop.CompositedHost(parent),"real no-redirection host flag");
+            Assert(!DockTo(parent)&&!attached,"refuse invisible native surface");
+            Present(parent,r,d,box,sample,false,false);
+            await Task.Delay(390);
+            Assert(SafetyFallback&&Get(hwnd,"Fallback")==1&&!Attached&&Desktop.GetParent(hwnd)==IntPtr.Zero,"automatic independent surface on composited host");
+            Assert(Ready&&OnScreen&&Get(hwnd,"Loaded")==4,"all four companions remain rendered in fallback");
+            ChooseSurface(parent,false);
+            Assert(!Attached&&SafetyFallback,"transient GPU reset does not hide meter");
+            preferNative=false;ChooseSurface(parent,true);
+            Assert(!Attached&&!SafetyFallback&&Get(hwnd,"Fallback")==0,"manual follow remains distinct");
+            preferNative=true;ChooseSurface(parent,true);
+            Hide();
+        }
+    }
     async Task TestDock(SceneBox box,Stats sample){
         var options=new System.Diagnostics.ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location,"--native-test-host"){
             UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true};
@@ -189,6 +212,7 @@ namespace Longlong {
         Present(IntPtr.Zero,rect,dpi,box,sample,true,false);await Task.Delay(310);
         Assert(window.IsVisible&&Ready&&Get(hwnd,"Loaded")==4,"resume without duplicate pets");
         await TestWindowMotion(rect,dpi,box,sample);
+        await TestComposition(box,sample);
         await TestDock(box,sample);
     }
     [STAThread]static int Main(string[] args){

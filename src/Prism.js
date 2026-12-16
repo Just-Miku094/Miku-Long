@@ -2,7 +2,8 @@
 (function startMeter(sheetText,initial,first,testing,createCompanions,catalog,stills,createMotion,createActions,frames,layer) {
   'use strict';
   const key='__longlongCodexPrism_2';
-  if (layer ? (window!==window.top||location.href!=='about:blank'||!window.chrome?.webview) : !testing) return {active:false};
+  const composerPage=!testing && !layer && window===window.top && /^app:\/\/-\/index\.html(?:[?#].*)?$/.test(location.href);
+  if (layer ? (window!==window.top||location.href!=='about:blank'||!window.chrome?.webview) : !testing&&!composerPage) return {active:false};
   if (globalThis[key]) globalThis[key].dispose();
   const defaults={theme:'auto',hue:'blue',design:'prism',style:'vial',dock:'auto',mount:'native',compact:false,motion:true,speed:true,cache:true,quota:true,threshold:85};
   let prefs={...defaults,...initial}, data=first, disposed=false, changed=false, exit=false;
@@ -214,11 +215,12 @@
   }
   toggle(appearance,'motion','液面动效');
   const arrangement=el('section','',options);
-  if(layer){
-    choices(arrangement,'mount','窗口连接',[['native','窗口内嵌'],['follow','独立跟随']]);
+  if(layer||composerPage){
+    choices(arrangement,'mount','窗口连接',[['native','自动适配'],['follow','独立跟随']]);
     const mode=el('p','note',arrangement);
-    layer.onMount=(attached,fallback)=>{
-      mode.textContent=attached?'已嵌入 Codex 窗口，随窗口一起移动。':fallback?'当前窗口暂不支持内嵌，已自动使用独立跟随。':'移动窗口时暂时收起，松手后恢复。';
+    if(composerPage)mode.textContent='已通过本机调试连接嵌入 Codex 输入框。';
+    else layer.onMount=(attached,fallback)=>{
+      mode.textContent=attached?'已嵌入 Codex 窗口，随窗口一起移动。':fallback?'当前窗口可能遮住桌宠，已自动切换到独立跟随。':'移动窗口时暂时收起，松手后恢复。';
     };
   }
   choices(arrangement,'dock','显示位置',[['auto','输入框'],['line','独立一行'],['top','顶栏']]);
@@ -569,7 +571,7 @@
     detach();companions?.dispose();delete globalThis[key];
   }
   function status(){
-    return {active:host.isConnected && Boolean(host.offsetWidth),placement:host.dataset.placement||'none',open,settings:settings&&open,petPage:petPage&&open,companions:companions?.status(),exit,changed,revision,prefs:changed?prefs:null,available:!!document.querySelector('[data-codex-composer]')};
+    return {active:host.isConnected && Boolean(host.offsetWidth),focused:document.hasFocus(),placement:host.dataset.placement||'none',open,settings:settings&&open,petPage:petPage&&open,companions:companions?.status(),exit,changed,revision,prefs:changed?prefs:null,available:!!document.querySelector('[data-codex-composer]')};
   }
   function tick(payload,request,saved){
     lastUpdate=Date.now();

@@ -1,6 +1,6 @@
 @echo off
 setlocal
-echo Installing Longlong Meter for Codex Desktop...
+echo Installing Miku-Long for Codex Desktop...
 powershell.exe -NoLogo -NoProfile -File "%~dp0Install.ps1"
 set "result=%errorlevel%"
 if "%result%"=="0" (
