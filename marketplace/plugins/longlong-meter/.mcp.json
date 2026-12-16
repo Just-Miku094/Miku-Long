@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "longlong_meter": {
+      "command": "${CODEX_PLUGIN_ROOT}/LonglongMeter.exe",
+      "args": ["--mcp"]
+    }
+  }
+}

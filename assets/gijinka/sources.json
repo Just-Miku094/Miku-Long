@@ -1,0 +1,300 @@
+[
+  {
+    "key": "gpt",
+    "page": "https://genderswapai.com/zh-TW/ai-gijinka/gpt",
+    "credit": "ZipZipPipe",
+    "source": "https://www.bilibili.com/opus/1233069202138464289",
+    "preview": "https://media.genderswapai.com/public-media/v1/f266400d4d6826bff222/images/thumbnails/3d65b0e8a1b71e86-893.webp",
+    "portrait": "https://media.genderswapai.com/downloads/public-media/v1/538f92adde0a7b8f9bf9/images/ai-gijinka/gpt.webp",
+    "views": "https://media.genderswapai.com/downloads/public-media/v1/0c9b7675ca70c5ea3c3b/images/ai-gijinka-turnarounds/gpt.png",
+    "previewSHA256": "f266400d4d6826bff22257a1e8d732b4bb2fce569b13d771f1cd796916faeb68",
+    "portraitSHA256": "538f92adde0a7b8f9bf93f183a1679c6f5a6b42de8bbfac1e8b4cd670d69697d",
+    "viewsSHA256": "0c9b7675ca70c5ea3c3bd9a5b3462568baed0479137eb1f9912d0f8471423291",
+    "angles": "https://media.genderswapai.com/public-media/v1/1c084e5738d562d4bbd7/variants/images/ai-gijinka-turnarounds/gpt.webp-1536.webp",
+    "anglesSHA256": "1c084e5738d562d4bbd7d216c2a07f1135fac8f61fcdc687fce54ce17d5f4e78",
+    "stickers": [
+      {
+        "file": "stickers/gpt-tired.webp",
+        "label": "电量不足",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/gpt-crosspet-tired.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/gpt/tired.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "e63d269de0050ce626b9f30de7cfd9cd1cc0f9caa9da640484364f06567eea2f"
+      },
+      {
+        "file": "stickers/gpt-drawing.webp",
+        "label": "画画",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/gpt-crosspet-drawing.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/gpt/drawing.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "64ef47c78c5039e08b8d7cd0bdfdb96118a18a65a600f209a1bba0bce822c74e"
+      },
+      {
+        "file": "stickers/gpt-running.webp",
+        "label": "跑测试",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/gpt-crosspet-running.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/gpt/running.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "d4593768aae4b178acf39eaddc92b7a65409c94abc8998ce2578c78e1fc6535c"
+      },
+      {
+        "file": "stickers/gpt-reset.webp",
+        "label": "满血复活",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/gpt-crosspet-reset.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/gpt/reset.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "241b768385757fb355766b38ec6427f0cb0db7e5beb5d63c9e8c468772e51af6"
+      },
+      {
+        "file": "stickers/gpt-greet_morning.webp",
+        "label": "早安",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/gpt-crosspet-greet-morning.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/gpt/greet_morning.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "b8ee329c5bc66b93f86fc0c3727acf53490411e75e3fdfc7d9815b269ee8651d"
+      },
+      {
+        "file": "stickers/gpt-puffed.webp",
+        "label": "气鼓鼓",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/gpt-crosspet-puffed.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/gpt/puffed.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "8f70ddc1a0302f8a06ec9605ca964ec883e3e0b09d9359f99c9dc81ef4cd921a"
+      },
+      {
+        "file": "stickers/gpt-dizzy.webp",
+        "label": "晕乎乎",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/gpt-crosspet-dizzy.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/gpt/dizzy.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "2fdda2ddcede95e299d182bf245d6d0c3c4b21d20ffa580ee9229c3f4a87e8fb"
+      },
+      {
+        "file": "stickers/gpt-proud.webp",
+        "label": "小皇冠",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/gpt-crosspet-proud.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/gpt/proud.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "a3b9e52b42ecbb6d36342a2ddfc5be58c50424396b9341cc3d2fc7eb09abd746"
+      },
+      {
+        "file": "stickers/gpt-fest_dragonboat.webp",
+        "label": "端午",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/gpt-crosspet-fest-dragonboat.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/gpt/fest_dragonboat.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "fb1dab48a8f826e7ed3349beea9957a70780630b52b6ccbc48b57ed3b7c508a9"
+      },
+      {
+        "file": "stickers/gpt-fest_halloween.webp",
+        "label": "万圣夜",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/gpt-crosspet-fest-halloween.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/gpt/fest_halloween.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "5c2ac267353b8d4bb964d5783099e905345616cbc5766525d5eed04bb38b7f37"
+      }
+    ]
+  },
+  {
+    "key": "gemini",
+    "page": "https://genderswapai.com/zh-TW/ai-gijinka/gemini",
+    "credit": "ZipZipPipe",
+    "source": "https://www.bilibili.com/opus/1233069202138464289",
+    "preview": "https://media.genderswapai.com/public-media/v1/aaac639ab8832f4101cc/images/thumbnails/f2cd51da09151c5e-893.webp",
+    "portrait": "https://media.genderswapai.com/downloads/public-media/v1/9a90bc82aac351030400/images/ai-gijinka/gemini.webp",
+    "views": "https://media.genderswapai.com/downloads/public-media/v1/bc0d1652ba4751aec13d/images/ai-gijinka-turnarounds/gemini.png",
+    "previewSHA256": "aaac639ab8832f4101cc0bd6fbe69ae4af9f8ac1803f983132ba48f28189f8e6",
+    "portraitSHA256": "9a90bc82aac3510304002e689aab3c39969dbb6c6afcb024e6ea895470643b7a",
+    "viewsSHA256": "bc0d1652ba4751aec13da0d753ad80481371ce1c3b664897ab764fa017a6c577",
+    "angles": "https://media.genderswapai.com/public-media/v1/9845c6fc7a3d651bf507/variants/images/ai-gijinka-turnarounds/gemini.webp-1536.webp",
+    "anglesSHA256": "9845c6fc7a3d651bf50726c6065c60f46c152604fd7503d14cfd734ed3176b24",
+    "stickers": [
+      {
+        "file": "stickers/gemini-thinking.webp",
+        "label": "思考",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/gemini-crosspet-thinking.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/gemini/thinking.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "e65d59aad594010da377f461413a6d11b0e55454c6fcb8a42d5bfc7c4cc832b0"
+      },
+      {
+        "file": "stickers/gemini-drawing.webp",
+        "label": "香蕉画笔",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/gemini-crosspet-drawing.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/gemini/drawing.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "b25b7f706b117618e13133dc4d21ee84fd29e2c995514b61fe4526456d43b1fd"
+      }
+    ]
+  },
+  {
+    "key": "claude",
+    "page": "https://genderswapai.com/zh-TW/ai-gijinka/claude",
+    "credit": "ZipZipPipe",
+    "source": "https://www.bilibili.com/opus/1233069202138464289",
+    "preview": "https://media.genderswapai.com/public-media/v1/2ba8b6f44f542e2a7247/images/thumbnails/55c9212015554e52-893.webp",
+    "portrait": "https://media.genderswapai.com/downloads/public-media/v1/7addb91e6730102ed311/images/ai-gijinka/claude.webp",
+    "views": "https://media.genderswapai.com/downloads/public-media/v1/9480092400fc1648dd23/images/ai-gijinka-turnarounds/claude.png",
+    "previewSHA256": "2ba8b6f44f542e2a7247ad649b914f5130ed832fdf5c36473d6a804268a8fb48",
+    "portraitSHA256": "7addb91e6730102ed311c2c84a0d2b25423a2a89f9d4f068d878bd05b3b4c6b7",
+    "viewsSHA256": "9480092400fc1648dd2311ac3b3f8fdcfec353155c6e0111a2b6c01d9931cc5a",
+    "angles": "https://media.genderswapai.com/public-media/v1/a866b9983e69d8b24766/variants/images/ai-gijinka-turnarounds/claude.webp-1536.webp",
+    "anglesSHA256": "a866b9983e69d8b24766c0d0d8259b613eb8519e6dfb1475ebd1ac39517ed532",
+    "stickers": [
+      {
+        "file": "stickers/claude-reading-2.webp",
+        "label": "读书",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/claude-crosspet-reading-2.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/claude/reading-2.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "47e587cd43032d4af10ff611b766b1c8ae7d7ac3fd333d55a6dcdaecd3c3a834"
+      },
+      {
+        "file": "stickers/claude-thinking-2.webp",
+        "label": "思考",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/claude-crosspet-thinking-2.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/claude/thinking-2.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "1693db33e8767e39a331f300461360547bb6ba83fa0dd6cea9b0c6b4513b75ea"
+      },
+      {
+        "file": "stickers/claude-writing.webp",
+        "label": "写作",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/claude-crosspet-writing.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/claude/writing.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "23f2e3ab2df890f02178b24e5dd184006c662b0b6c261061b742fade24b33093"
+      },
+      {
+        "file": "stickers/claude-searching.webp",
+        "label": "查资料",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/claude-crosspet-searching.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/claude/searching.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "fc970e2b08ba00282b7a6f641c19dedf31ecbfbfd0c899a439ca010f6cd656e6"
+      },
+      {
+        "file": "stickers/claude-sleeping-2.webp",
+        "label": "午睡",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/claude-crosspet-sleeping-2.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/claude/sleeping-2.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "a85e7147fce85737588775e27c751223c53f02a5a5a85d36c49ef4fc8ab45564"
+      },
+      {
+        "file": "stickers/claude-happy-2.webp",
+        "label": "开心",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/claude-crosspet-happy-2.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/claude/happy-2.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "5864d856f4e4ad4d3880be646413300d246dd129c1a07854c59286c5d230d4c4"
+      },
+      {
+        "file": "stickers/claude-busy_left.webp",
+        "label": "忙碌",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/claude-crosspet-busy-left.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/claude/busy_left.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "1b4183e49bef253467c023c6d6bcfac78637c25b8f7c27f96fb7f7d84ba39ee0"
+      },
+      {
+        "file": "stickers/claude-dizzy.webp",
+        "label": "头晕",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/claude-crosspet-dizzy.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/claude/dizzy.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "6167a2599cc22f45c2b8994d2d407dde46520fefbe2e230badf69ef154ce2ae3"
+      },
+      {
+        "file": "stickers/claude-proud.webp",
+        "label": "小皇冠",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/claude-crosspet-proud.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/claude/proud.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "adc8d1e823e4c6c92d0cc5513c34d4b90c9142b3a0ca6194d1e906a8eb54cc12"
+      },
+      {
+        "file": "stickers/claude-sorry.webp",
+        "label": "抱歉",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/claude-crosspet-sorry.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/claude/sorry.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "4a059d79a2b861e3a4e746472015a54f1c3b39947810236e0b0dd0120f305dc3"
+      },
+      {
+        "file": "stickers/claude-fest_midautumn.webp",
+        "label": "中秋",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/claude-crosspet-fest-midautumn.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/claude/fest_midautumn.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "02b92b3a3721b85185a5d8e875d8ef7c65cadbf58e411227abd92b604a16fce5"
+      },
+      {
+        "file": "stickers/claude-fest_christmas.webp",
+        "label": "圣诞",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/claude-crosspet-fest-christmas.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/claude/fest_christmas.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "9c488d898b77dba0ee7cdd86fffac1b1c738d99906d667e26f0a83145abedf1c"
+      }
+    ]
+  },
+  {
+    "key": "deepseek",
+    "page": "https://genderswapai.com/zh-TW/ai-gijinka/deepseek",
+    "credit": "上善无形 / ZipZipPipe",
+    "source": "https://www.bilibili.com/opus/1233069202138464289",
+    "preview": "https://media.genderswapai.com/public-media/v1/a7f2339608c7598bfc36/images/thumbnails/fa016e468ce466b5-900.webp",
+    "portrait": "https://media.genderswapai.com/downloads/public-media/v1/01118f72855658b19ce3/images/ai-gijinka/deepseek.webp",
+    "views": "https://media.genderswapai.com/downloads/public-media/v1/f1dfef333d337cf949aa/images/ai-gijinka-turnarounds/deepseek.png",
+    "previewSHA256": "a7f2339608c7598bfc3621c0e3ae29c8fc0d4e8868495b8959ddcd0c55d8bcbf",
+    "portraitSHA256": "01118f72855658b19ce33b165a39714a5045296a037d5796ce95f0662cbbd26a",
+    "viewsSHA256": "f1dfef333d337cf949aa295b56b7ce985c4628ac9bc7ad5ede95575db6bf9e14",
+    "angles": "https://media.genderswapai.com/public-media/v1/61fd5222ff32b69d00c9/variants/images/ai-gijinka-turnarounds/deepseek.webp-1536.webp",
+    "anglesSHA256": "61fd5222ff32b69d00c9f253f8548a3825f8bb95ef7b43a52a1d14b0afec977f",
+    "stickers": [
+      {
+        "file": "stickers/deepseek-eat.webp",
+        "label": "干饭",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/deepseek-crosspet-eat.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/deepseek/eat.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "e18510f108166ad84c7d605292b2d0fef272718b7abe3a0d12c83c1f97b9d6c5"
+      },
+      {
+        "file": "stickers/deepseek-oops.webp",
+        "label": "惊讶",
+        "site": "https://genderswapai.com/images/ai-gijinka-community/deepseek-crosspet-oops.webp",
+        "source": "https://github.com/lokicorvus/crosspet/blob/6e98970f6ff9b44e8ac85215241cabcd78f67d92/characters/deepseek/oops.webp",
+        "artist": "CrossPet (lokicorvus)",
+        "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "sha256": "a7f7e5b023cda4a3aaca5a073ec9a4a86becfa5caee0093e438cc4f00f5d6128"
+      }
+    ]
+  }
+]

@@ -1,0 +1,1438 @@
+{
+  "gpt-lift": [
+    "anim-lift-sun",
+    59,
+    21,
+    680,
+    994,
+    340,
+    991
+  ],
+  "claude-lift": [
+    "anim-lift-sun",
+    803,
+    59,
+    694,
+    939,
+    347,
+    936
+  ],
+  "gemini-lift": [
+    "anim-lift-moon",
+    129,
+    9,
+    567,
+    985,
+    283,
+    982
+  ],
+  "deepseek-lift": [
+    "anim-lift-moon",
+    811,
+    12,
+    620,
+    996,
+    310,
+    993
+  ],
+  "gpt-sitdown": [
+    "anim-tumble",
+    13,
+    11,
+    432,
+    426,
+    216,
+    423,
+    490
+  ],
+  "gemini-sitdown": [
+    "anim-tumble",
+    454,
+    17,
+    426,
+    419,
+    213,
+    416,
+    490
+  ],
+  "claude-sitdown": [
+    "anim-tumble",
+    894,
+    38,
+    421,
+    397,
+    211,
+    394,
+    490
+  ],
+  "deepseek-sitdown": [
+    "anim-tumble",
+    1331,
+    22,
+    431,
+    414,
+    216,
+    411,
+    490
+  ],
+  "gpt-rise": [
+    "anim-tumble",
+    11,
+    470,
+    430,
+    399,
+    215,
+    396,
+    490
+  ],
+  "gemini-rise": [
+    "anim-tumble",
+    441,
+    481,
+    433,
+    388,
+    217,
+    385,
+    490
+  ],
+  "claude-rise": [
+    "anim-tumble",
+    876,
+    499,
+    437,
+    370,
+    219,
+    367,
+    490
+  ],
+  "deepseek-rise": [
+    "anim-tumble",
+    1317,
+    477,
+    440,
+    394,
+    220,
+    391,
+    490
+  ],
+  "gpt-sit": [
+    "anim-home",
+    10,
+    4,
+    424,
+    446,
+    212,
+    443
+  ],
+  "gemini-sit": [
+    "anim-home",
+    457,
+    2,
+    421,
+    446,
+    210,
+    443
+  ],
+  "claude-sit": [
+    "anim-home",
+    893,
+    13,
+    431,
+    439,
+    215,
+    436
+  ],
+  "deepseek-sit": [
+    "anim-home",
+    1341,
+    4,
+    412,
+    453,
+    206,
+    450
+  ],
+  "gpt-nap": [
+    "anim-home",
+    7,
+    487,
+    434,
+    378,
+    217,
+    375
+  ],
+  "gemini-nap": [
+    "anim-home",
+    452,
+    489,
+    428,
+    372,
+    214,
+    369
+  ],
+  "claude-nap": [
+    "anim-home",
+    888,
+    522,
+    443,
+    337,
+    222,
+    334
+  ],
+  "deepseek-nap": [
+    "anim-home",
+    1333,
+    488,
+    433,
+    372,
+    217,
+    369
+  ],
+  "gpt-step0": [
+    "anim-walk-gpt",
+    90,
+    19,
+    312,
+    402,
+    135,
+    399
+  ],
+  "gpt-step1": [
+    "anim-walk-gpt",
+    545,
+    19,
+    309,
+    398,
+    124,
+    395
+  ],
+  "gpt-step2": [
+    "anim-walk-gpt",
+    989,
+    19,
+    311,
+    400,
+    124,
+    397
+  ],
+  "gpt-step3": [
+    "anim-walk-gpt",
+    1432,
+    19,
+    310,
+    400,
+    124,
+    397
+  ],
+  "gpt-step4": [
+    "anim-walk-gpt",
+    99,
+    463,
+    316,
+    398,
+    126,
+    395
+  ],
+  "gpt-step5": [
+    "anim-walk-gpt",
+    545,
+    463,
+    307,
+    397,
+    124,
+    394
+  ],
+  "gpt-step6": [
+    "anim-walk-gpt",
+    989,
+    463,
+    308,
+    398,
+    124,
+    395
+  ],
+  "gpt-step7": [
+    "anim-walk-gpt",
+    1426,
+    463,
+    310,
+    398,
+    130,
+    395
+  ],
+  "gpt-social0": [
+    "anim-social-gpt",
+    71,
+    3,
+    301,
+    426,
+    150,
+    423,
+    427
+  ],
+  "gpt-social1": [
+    "anim-social-gpt",
+    516,
+    3,
+    299,
+    426,
+    149,
+    423,
+    427
+  ],
+  "gpt-social2": [
+    "anim-social-gpt",
+    949,
+    3,
+    328,
+    426,
+    164,
+    423,
+    427
+  ],
+  "gpt-social3": [
+    "anim-social-gpt",
+    1393,
+    4,
+    327,
+    425,
+    163,
+    422,
+    427
+  ],
+  "gpt-social4": [
+    "anim-social-gpt",
+    63,
+    446,
+    315,
+    426,
+    157,
+    423,
+    427
+  ],
+  "gpt-social5": [
+    "anim-social-gpt",
+    508,
+    445,
+    317,
+    427,
+    158,
+    424,
+    427
+  ],
+  "gpt-social6": [
+    "anim-social-gpt",
+    952,
+    446,
+    314,
+    426,
+    157,
+    423,
+    427
+  ],
+  "gpt-social7": [
+    "anim-social-gpt",
+    1392,
+    446,
+    317,
+    426,
+    158,
+    423,
+    427
+  ],
+  "gpt-recover0": [
+    "anim-recover-gpt",
+    55,
+    39,
+    371,
+    384,
+    185,
+    381,
+    455
+  ],
+  "gpt-recover1": [
+    "anim-recover-gpt",
+    505,
+    57,
+    356,
+    365,
+    178,
+    362,
+    455
+  ],
+  "gpt-recover2": [
+    "anim-recover-gpt",
+    962,
+    14,
+    340,
+    409,
+    170,
+    406,
+    444
+  ],
+  "gpt-recover3": [
+    "anim-recover-gpt",
+    1391,
+    4,
+    318,
+    419,
+    159,
+    416,
+    433
+  ],
+  "gpt-recover4": [
+    "anim-recover-gpt",
+    70,
+    444,
+    337,
+    427,
+    168,
+    424,
+    433
+  ],
+  "gpt-recover5": [
+    "anim-recover-gpt",
+    515,
+    449,
+    337,
+    422,
+    168,
+    419,
+    433
+  ],
+  "gpt-recover6": [
+    "anim-recover-gpt",
+    948,
+    444,
+    344,
+    427,
+    172,
+    424,
+    433
+  ],
+  "gpt-recover7": [
+    "anim-recover-gpt",
+    1392,
+    444,
+    323,
+    427,
+    161,
+    424,
+    433
+  ],
+  "gemini-step0": [
+    "anim-walk-gemini",
+    98,
+    18,
+    294,
+    402,
+    131,
+    399
+  ],
+  "gemini-step1": [
+    "anim-walk-gemini",
+    554,
+    18,
+    281,
+    404,
+    119,
+    401
+  ],
+  "gemini-step2": [
+    "anim-walk-gemini",
+    998,
+    18,
+    281,
+    404,
+    118,
+    401
+  ],
+  "gemini-step3": [
+    "anim-walk-gemini",
+    1441,
+    18,
+    282,
+    403,
+    119,
+    400
+  ],
+  "gemini-step4": [
+    "anim-walk-gemini",
+    93,
+    462,
+    299,
+    400,
+    136,
+    397
+  ],
+  "gemini-step5": [
+    "anim-walk-gemini",
+    554,
+    462,
+    281,
+    400,
+    119,
+    397
+  ],
+  "gemini-step6": [
+    "anim-walk-gemini",
+    998,
+    462,
+    281,
+    400,
+    118,
+    397
+  ],
+  "gemini-step7": [
+    "anim-walk-gemini",
+    1441,
+    462,
+    282,
+    400,
+    119,
+    397
+  ],
+  "gemini-social0": [
+    "anim-social-gemini",
+    82,
+    8,
+    297,
+    411,
+    148,
+    408,
+    415
+  ],
+  "gemini-social1": [
+    "anim-social-gemini",
+    526,
+    8,
+    297,
+    411,
+    148,
+    408,
+    415
+  ],
+  "gemini-social2": [
+    "anim-social-gemini",
+    969,
+    8,
+    299,
+    411,
+    149,
+    408,
+    415
+  ],
+  "gemini-social3": [
+    "anim-social-gemini",
+    1416,
+    9,
+    298,
+    410,
+    149,
+    407,
+    415
+  ],
+  "gemini-social4": [
+    "anim-social-gemini",
+    82,
+    448,
+    302,
+    414,
+    151,
+    411,
+    415
+  ],
+  "gemini-social5": [
+    "anim-social-gemini",
+    526,
+    448,
+    303,
+    414,
+    151,
+    411,
+    415
+  ],
+  "gemini-social6": [
+    "anim-social-gemini",
+    973,
+    450,
+    295,
+    412,
+    147,
+    409,
+    415
+  ],
+  "gemini-social7": [
+    "anim-social-gemini",
+    1415,
+    447,
+    299,
+    415,
+    149,
+    412,
+    415
+  ],
+  "gemini-recover0": [
+    "anim-recover-gemini",
+    54,
+    46,
+    366,
+    388,
+    183,
+    385,
+    456
+  ],
+  "gemini-recover1": [
+    "anim-recover-gemini",
+    470,
+    180,
+    400,
+    252,
+    200,
+    249,
+    430
+  ],
+  "gemini-recover2": [
+    "anim-recover-gemini",
+    912,
+    186,
+    402,
+    248,
+    201,
+    245,
+    430
+  ],
+  "gemini-recover3": [
+    "anim-recover-gemini",
+    1357,
+    136,
+    395,
+    296,
+    198,
+    293,
+    430
+  ],
+  "gemini-recover4": [
+    "anim-recover-gemini",
+    29,
+    578,
+    400,
+    292,
+    200,
+    289,
+    430
+  ],
+  "gemini-recover5": [
+    "anim-recover-gemini",
+    495,
+    521,
+    369,
+    350,
+    185,
+    347,
+    432
+  ],
+  "gemini-recover6": [
+    "anim-recover-gemini",
+    942,
+    486,
+    348,
+    386,
+    174,
+    383,
+    430
+  ],
+  "gemini-recover7": [
+    "anim-recover-gemini",
+    1385,
+    445,
+    340,
+    427,
+    170,
+    424,
+    430
+  ],
+  "claude-step0": [
+    "anim-walk-claude",
+    93,
+    24,
+    319,
+    389,
+    128,
+    386
+  ],
+  "claude-step1": [
+    "anim-walk-claude",
+    554,
+    24,
+    304,
+    392,
+    111,
+    389
+  ],
+  "claude-step2": [
+    "anim-walk-claude",
+    998,
+    26,
+    296,
+    390,
+    108,
+    387
+  ],
+  "claude-step3": [
+    "anim-walk-claude",
+    1441,
+    28,
+    301,
+    385,
+    112,
+    382
+  ],
+  "claude-step4": [
+    "anim-walk-claude",
+    101,
+    471,
+    315,
+    388,
+    124,
+    385
+  ],
+  "claude-step5": [
+    "anim-walk-claude",
+    554,
+    471,
+    303,
+    389,
+    112,
+    386
+  ],
+  "claude-step6": [
+    "anim-walk-claude",
+    998,
+    471,
+    302,
+    389,
+    111,
+    386
+  ],
+  "claude-step7": [
+    "anim-walk-claude",
+    1436,
+    472,
+    309,
+    388,
+    118,
+    385
+  ],
+  "claude-social0": [
+    "anim-social-claude",
+    53,
+    6,
+    332,
+    417,
+    166,
+    414,
+    417
+  ],
+  "claude-social1": [
+    "anim-social-claude",
+    496,
+    7,
+    333,
+    416,
+    166,
+    413,
+    417
+  ],
+  "claude-social2": [
+    "anim-social-claude",
+    940,
+    7,
+    336,
+    416,
+    168,
+    413,
+    417
+  ],
+  "claude-social3": [
+    "anim-social-claude",
+    1383,
+    7,
+    333,
+    416,
+    166,
+    413,
+    417
+  ],
+  "claude-social4": [
+    "anim-social-claude",
+    53,
+    451,
+    332,
+    417,
+    166,
+    414,
+    417
+  ],
+  "claude-social5": [
+    "anim-social-claude",
+    496,
+    451,
+    333,
+    417,
+    166,
+    414,
+    417
+  ],
+  "claude-social6": [
+    "anim-social-claude",
+    942,
+    452,
+    329,
+    416,
+    164,
+    413,
+    417
+  ],
+  "claude-social7": [
+    "anim-social-claude",
+    1391,
+    452,
+    318,
+    416,
+    159,
+    413,
+    417
+  ],
+  "claude-recover0": [
+    "anim-recover-claude",
+    27,
+    18,
+    395,
+    406,
+    197,
+    403,
+    479
+  ],
+  "claude-recover1": [
+    "anim-recover-claude",
+    471,
+    18,
+    395,
+    406,
+    197,
+    403,
+    479
+  ],
+  "claude-recover2": [
+    "anim-recover-claude",
+    916,
+    20,
+    393,
+    404,
+    196,
+    401,
+    479
+  ],
+  "claude-recover3": [
+    "anim-recover-claude",
+    1359,
+    20,
+    395,
+    403,
+    197,
+    400,
+    479
+  ],
+  "claude-recover4": [
+    "anim-recover-claude",
+    37,
+    477,
+    379,
+    394,
+    189,
+    391,
+    462
+  ],
+  "claude-recover5": [
+    "anim-recover-claude",
+    488,
+    470,
+    353,
+    401,
+    176,
+    398,
+    445
+  ],
+  "claude-recover6": [
+    "anim-recover-claude",
+    933,
+    449,
+    349,
+    424,
+    174,
+    421,
+    424
+  ],
+  "claude-recover7": [
+    "anim-recover-claude",
+    1377,
+    448,
+    347,
+    425,
+    173,
+    422,
+    424
+  ],
+  "deepseek-step0": [
+    "anim-walk-deepseek",
+    88,
+    14,
+    313,
+    402,
+    138,
+    399
+  ],
+  "deepseek-step1": [
+    "anim-walk-deepseek",
+    532,
+    14,
+    312,
+    397,
+    138,
+    394
+  ],
+  "deepseek-step2": [
+    "anim-walk-deepseek",
+    976,
+    14,
+    311,
+    403,
+    137,
+    400
+  ],
+  "deepseek-step3": [
+    "anim-walk-deepseek",
+    1420,
+    13,
+    314,
+    399,
+    138,
+    396
+  ],
+  "deepseek-step4": [
+    "anim-walk-deepseek",
+    89,
+    459,
+    313,
+    396,
+    137,
+    393
+  ],
+  "deepseek-step5": [
+    "anim-walk-deepseek",
+    532,
+    459,
+    314,
+    397,
+    138,
+    394
+  ],
+  "deepseek-step6": [
+    "anim-walk-deepseek",
+    976,
+    459,
+    313,
+    397,
+    137,
+    394
+  ],
+  "deepseek-step7": [
+    "anim-walk-deepseek",
+    1420,
+    458,
+    315,
+    397,
+    138,
+    394
+  ],
+  "deepseek-social0": [
+    "anim-social-deepseek",
+    51,
+    8,
+    337,
+    412,
+    168,
+    409,
+    412
+  ],
+  "deepseek-social1": [
+    "anim-social-deepseek",
+    495,
+    8,
+    337,
+    412,
+    168,
+    409,
+    412
+  ],
+  "deepseek-social2": [
+    "anim-social-deepseek",
+    939,
+    8,
+    337,
+    412,
+    168,
+    409,
+    412
+  ],
+  "deepseek-social3": [
+    "anim-social-deepseek",
+    1382,
+    8,
+    337,
+    412,
+    168,
+    409,
+    412
+  ],
+  "deepseek-social4": [
+    "anim-social-deepseek",
+    51,
+    452,
+    337,
+    411,
+    168,
+    408,
+    412
+  ],
+  "deepseek-social5": [
+    "anim-social-deepseek",
+    496,
+    452,
+    336,
+    411,
+    168,
+    408,
+    412
+  ],
+  "deepseek-social6": [
+    "anim-social-deepseek",
+    939,
+    452,
+    333,
+    411,
+    166,
+    408,
+    412
+  ],
+  "deepseek-social7": [
+    "anim-social-deepseek",
+    1378,
+    452,
+    346,
+    411,
+    173,
+    408,
+    412
+  ],
+  "deepseek-recover0": [
+    "anim-recover-deepseek",
+    50,
+    5,
+    366,
+    412,
+    183,
+    409,
+    413
+  ],
+  "deepseek-recover1": [
+    "anim-recover-deepseek",
+    493,
+    5,
+    367,
+    412,
+    183,
+    409,
+    413
+  ],
+  "deepseek-recover2": [
+    "anim-recover-deepseek",
+    937,
+    5,
+    366,
+    412,
+    183,
+    409,
+    413
+  ],
+  "deepseek-recover3": [
+    "anim-recover-deepseek",
+    1380,
+    5,
+    367,
+    412,
+    183,
+    409,
+    413
+  ],
+  "deepseek-recover4": [
+    "anim-recover-deepseek",
+    50,
+    449,
+    366,
+    411,
+    183,
+    408,
+    413
+  ],
+  "deepseek-recover5": [
+    "anim-recover-deepseek",
+    493,
+    449,
+    367,
+    411,
+    183,
+    408,
+    413
+  ],
+  "deepseek-recover6": [
+    "anim-recover-deepseek",
+    937,
+    449,
+    366,
+    411,
+    183,
+    408,
+    413
+  ],
+  "deepseek-recover7": [
+    "anim-recover-deepseek",
+    1380,
+    449,
+    365,
+    411,
+    182,
+    408,
+    413
+  ],
+  "gpt-air0": [
+    "anim-air-sun",
+    73,
+    10,
+    315,
+    422,
+    157,
+    419,
+    420
+  ],
+  "gpt-air1": [
+    "anim-air-sun",
+    480,
+    6,
+    372,
+    407,
+    186,
+    404,
+    420
+  ],
+  "gpt-air2": [
+    "anim-air-sun",
+    919,
+    6,
+    372,
+    408,
+    186,
+    405,
+    420
+  ],
+  "gpt-air3": [
+    "anim-air-sun",
+    1358,
+    36,
+    383,
+    392,
+    191,
+    389,
+    420
+  ],
+  "claude-air0": [
+    "anim-air-sun",
+    60,
+    456,
+    340,
+    418,
+    170,
+    415,
+    420
+  ],
+  "claude-air1": [
+    "anim-air-sun",
+    470,
+    449,
+    390,
+    404,
+    195,
+    401,
+    420
+  ],
+  "claude-air2": [
+    "anim-air-sun",
+    925,
+    448,
+    363,
+    407,
+    181,
+    404,
+    420
+  ],
+  "claude-air3": [
+    "anim-air-sun",
+    1349,
+    484,
+    393,
+    390,
+    197,
+    387,
+    420
+  ],
+  "gpt-land0": [
+    "anim-land-sun",
+    25,
+    2,
+    389,
+    435,
+    194,
+    432,
+    434
+  ],
+  "gpt-land1": [
+    "anim-land-sun",
+    474,
+    28,
+    392,
+    410,
+    196,
+    407,
+    434
+  ],
+  "gpt-land2": [
+    "anim-land-sun",
+    916,
+    123,
+    396,
+    315,
+    198,
+    312,
+    434
+  ],
+  "gpt-land3": [
+    "anim-land-sun",
+    1368,
+    8,
+    373,
+    430,
+    186,
+    427,
+    434
+  ],
+  "claude-land0": [
+    "anim-land-sun",
+    24,
+    444,
+    399,
+    436,
+    199,
+    433,
+    434
+  ],
+  "claude-land1": [
+    "anim-land-sun",
+    471,
+    471,
+    396,
+    411,
+    198,
+    408,
+    434
+  ],
+  "claude-land2": [
+    "anim-land-sun",
+    911,
+    553,
+    400,
+    328,
+    200,
+    325,
+    434
+  ],
+  "claude-land3": [
+    "anim-land-sun",
+    1369,
+    456,
+    375,
+    426,
+    187,
+    423,
+    434
+  ],
+  "gemini-air0": [
+    "anim-air-moon",
+    107,
+    6,
+    267,
+    411,
+    133,
+    408,
+    420
+  ],
+  "gemini-air1": [
+    "anim-air-moon",
+    498,
+    6,
+    338,
+    390,
+    169,
+    387,
+    420
+  ],
+  "gemini-air2": [
+    "anim-air-moon",
+    940,
+    8,
+    343,
+    392,
+    171,
+    389,
+    420
+  ],
+  "gemini-air3": [
+    "anim-air-moon",
+    1388,
+    21,
+    342,
+    396,
+    171,
+    393,
+    420
+  ],
+  "deepseek-air0": [
+    "anim-air-moon",
+    94,
+    447,
+    273,
+    416,
+    136,
+    413,
+    420
+  ],
+  "deepseek-air1": [
+    "anim-air-moon",
+    503,
+    446,
+    336,
+    393,
+    168,
+    390,
+    420
+  ],
+  "deepseek-air2": [
+    "anim-air-moon",
+    948,
+    451,
+    329,
+    395,
+    164,
+    392,
+    420
+  ],
+  "deepseek-air3": [
+    "anim-air-moon",
+    1395,
+    480,
+    338,
+    380,
+    169,
+    377,
+    420
+  ],
+  "gemini-land0": [
+    "anim-land-moon",
+    59,
+    0,
+    346,
+    426,
+    173,
+    423,
+    434
+  ],
+  "gemini-land1": [
+    "anim-land-moon",
+    486,
+    16,
+    366,
+    418,
+    183,
+    415,
+    434
+  ],
+  "gemini-land2": [
+    "anim-land-moon",
+    925,
+    102,
+    386,
+    334,
+    193,
+    331,
+    434
+  ],
+  "gemini-land3": [
+    "anim-land-moon",
+    1374,
+    4,
+    368,
+    430,
+    184,
+    427,
+    434
+  ],
+  "deepseek-land0": [
+    "anim-land-moon",
+    36,
+    440,
+    379,
+    423,
+    189,
+    420,
+    434
+  ],
+  "deepseek-land1": [
+    "anim-land-moon",
+    473,
+    460,
+    389,
+    415,
+    194,
+    412,
+    434
+  ],
+  "deepseek-land2": [
+    "anim-land-moon",
+    914,
+    536,
+    387,
+    339,
+    194,
+    336,
+    434
+  ],
+  "deepseek-land3": [
+    "anim-land-moon",
+    1361,
+    444,
+    369,
+    431,
+    184,
+    428,
+    434
+  ]
+}

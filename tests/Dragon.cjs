@@ -1,0 +1,168 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright')
+const {app,frame,example,fullArt}=require('./Fixture.cjs')
+const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict')
+const root=path.resolve(__dirname,'../artifacts/prism')
+fs.mkdirSync(root,{recursive:true})
+let count=0
+function check(ok,label){assert.ok(ok,label);count++}
+;(async()=>{
+ const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',args:['--disable-background-networking','--disable-sync','--no-first-run']})
+ try{
+  const page=await browser.newPage({viewport:{width:920,height:820},deviceScaleFactor:1.5,timezoneId:'Asia/Shanghai'})
+  const errors=[],network=[]
+  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
+  page.on('request',req=>network.push(req.url()))
+  page.setDefaultTimeout(2600)
+  await page.setContent(frame)
+  const load=prefs=>page.evaluate(app({petMask:1,...prefs}))
+  const state=()=>page.evaluate(()=>globalThis.__longlongCodexPrism_2.status())
+  const wait=(n=90)=>page.waitForTimeout(n)
+  const pet=page.locator('[data-pet="gpt-dragon"]'),editor=page.locator('.ProseMirror'),strip=page.locator('.strip'),shelf=page.locator('[data-longlong-companions]')
+  const apiName='__longlongCodexPrism_2'
+  const pose=()=>pet.getAttribute('data-pose')
+  const waitPose=async value=>page.waitForSelector('[data-pet="gpt-dragon"][data-pose="'+value+'"]',{state:'attached'})
+  const tap=async label=>{await page.getByRole('button',{name:label,exact:true}).click();await wait()}
+  const config=async()=>{await pet.click({button:'right'});await wait(240)}
+  const snap=async (name,h=220)=>{
+    await wait(200)
+    await page.screenshot({path:path.join(root,name+'.png'),clip:{x:62,y:820-h,width:796,height:h}})
+  }
+  const frameData=()=>page.evaluate(()=>{
+    const sh=document.querySelector('[data-longlong-companions]'),p=sh.shadowRoot.querySelector('.petFriend'),r=p.getBoundingClientRect(),s=sh.getBoundingClientRect()
+    const surface=document.querySelector('[data-composer-surface-variant]').getBoundingClientRect()
+    const blocked=[...document.querySelectorAll('button,[contenteditable=true],[data-longlong-meter]')].some(node=>{
+      const b=node.getBoundingClientRect()
+      return b.left<r.right&&b.right>r.left&&b.top<r.bottom&&b.bottom>r.top
+    })
+    return {blocked,clickable:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===sh,
+      clear:s.bottom<=surface.top+.1&&r.bottom<=surface.top+1,inside:r.left>=s.left&&r.right<=s.right&&s.top>=0,
+      count:document.querySelectorAll('[data-longlong-companions]').length,position:(r.x+r.width/2-s.x)/s.width}
+  })
+  const toggle=async name=>{await page.getByRole('switch',{name,exact:true}).click();await wait()}
+  const point=async()=>{
+    const r=await pet.boundingBox();return {x:r.x+r.width/2,y:r.y+r.height/2}
+  }
+  const drag=async (target,lift=0,linger=0)=>{
+    const a=await point();await page.mouse.move(a.x,a.y);await page.mouse.down()
+    if(linger)await wait(linger)
+    await page.mouse.move(target,a.y-lift,{steps:10})
+    const held=await pet.evaluate(e=>e.hasAttribute('data-lifted'))
+    await wait(165);await page.mouse.up();await wait()
+    check(held,'pointer capture while dragging')
+    await page.waitForFunction(()=>!globalThis.__longlongCodexPrism_2.status().companions.falling)
+  }
+  const escape=async()=>{await page.keyboard.press('Escape');await wait(70)}
+  const tick=async (status,thread=example.thread_suffix)=>page.evaluate(({data,status,thread})=>{
+    data.thread_suffix=thread;data.turn={state:status,at_ms:Date.now()}
+    globalThis.__longlongCodexPrism_2.tick(data)
+  },{data:example,status,thread})
+  await load();await wait()
+  check((await state()).companions.count===1&&(await state()).companions.character==='gpt-dragon','only GPT dragon')
+  check(await pet.count()===1&&await shelf.count()===1,'one figure')
+  await snap('dragon-home')
+  await config();check((await state()).petPage,'right-click settings')
+  await snap('dragon-opts',665)
+  await tap(fullArt?'角色立绘':'动作画册');await tap(fullArt?'正面':'递礼')
+  const image=async()=>{const canvas=page.locator('.petPaper canvas');await canvas.waitFor();return canvas.evaluate(a=>a.toDataURL())}
+  const art=[await image()]
+  await tap(fullArt?'侧面':'接礼');art.push(await image())
+  await tap(fullArt?'背面':'道谢');art.push(await image())
+  check(new Set(art).size===3,'three distinct views')
+  await tap('伙伴')
+  await page.evaluate(()=>document.documentElement.classList.add('dark'))
+  await snap('dragon-dark',665)
+  await tap('布置');check(await page.locator('.petOrnament').count()===12,'11 ornaments plus none')
+  await tap('摆件 · 蓝水晶');await snap('dragon-tools',590)
+  await tap('互动图鉴');check(await page.locator('.petRecord').count()===24,'24 reactions')
+  await page.locator('.petRecord').first().click();check((await page.locator('.petBook .note').innerText()).includes('轻点'),'journal hints')
+  await snap('dragon-log',590)
+  await tap('伙伴')
+  await toggle('打字飘雪');await escape()
+  await snap('dragon-night')
+  await pet.dblclick();await waitPose('changed')
+  check((await state()).prefs.petLook[0]===1,'double-click saves next sticker')
+  await snap('dragon-sticker')
+  await editor.fill('保留这段文字');await waitPose('typing')
+  check((await state()).prefs.petJournal&256,'typing triggers snow')
+  await pet.click();await waitPose('pat')
+  check(await page.evaluate(()=>document.activeElement.matches('[data-codex-composer]')),'pat preserves editor focus')
+  await drag(13,102,430)
+  check((await state()).prefs.petX[0]===0,'left bound')
+  await drag(910)
+  check((await state()).prefs.petX[0]===1000,'right bound')
+  await drag(400)
+  const pos=(await state()).prefs.petX[0]
+  check(pos>200&&pos<600,'custom home')
+  check((await editor.innerText()).trim()==='保留这段文字','all pet interactions preserve draft')
+  await page.locator('.petPiece').click()
+  check((await state()).prefs.petJournal&1024,'ornament interaction')
+  await config()
+  await tap('大号');check((await state()).companions.size===96,'large size')
+  await tap('迷你');check((await state()).companions.size===49,'small size')
+  await tap('标准');await toggle('互动特效');check(!(await state()).companions.effects,'disable interaction effects')
+  await toggle('互动特效');await toggle('显示桌宠')
+  check(await shelf.count()===0&&await strip.isVisible(),'counter still usable when dragon is off')
+  await escape()
+  check(!(await state()).open,'escape from settings')
+  await strip.click({button:'right'});await tap('AI 娘桌宠设置');await toggle('显示桌宠')
+  await tap('返回计数器设置');check(!(await state()).petPage&&(await state()).settings,'back to main settings')
+  await tap('AI 娘桌宠设置');await page.mouse.click(44,70);await wait()
+  check(!(await state()).open&&await shelf.count()===1,'click outside closes settings')
+  const saved=await state()
+  const ack=await page.evaluate(n=>globalThis.__longlongCodexPrism_2.tick(null,'',n),saved.revision)
+  check(!ack.changed,'preference acknowledgment')
+  await load(saved.prefs);await wait()
+  check((await state()).companions.visible&&await pet.count()===1,'reinstall without duplicate')
+  const r=await frameData()
+  check(Math.abs(r.position-.42)<.08,'normalized home after restart')
+  await editor.fill('这是一条多行测试。\n'.repeat(11))
+  for(const width of [320,360,410,470,512,600,710,830,1150,1707]){
+    await page.setViewportSize({width,height:750});await wait()
+    const f=await frameData()
+    check(f.count===1&&f.inside,'within resized composer '+width)
+    check(!f.blocked&&f.clear,'no overlap with controls or draft '+width)
+    check(f.clickable,'clickable at '+width)
+    await config()
+    const panel=await page.locator('.panel').evaluate(p=>{const b=p.getBoundingClientRect();return b.x>=0&&b.right<=innerWidth&&b.top>=0&&b.bottom<=innerHeight&&p.scrollWidth<=p.clientWidth+1})
+    check(panel,'settings fit '+width)
+    await escape()
+  }
+  await page.setViewportSize({width:920,height:820})
+  await editor.fill('');await wait()
+  await page.evaluate(()=>{document.querySelector('.wrapper').dataset.questionOpen='true'})
+  await wait();check(await shelf.count()===0,'no pet on a question card')
+  await page.evaluate(()=>{document.querySelector('.wrapper').removeAttribute('data-question-open');globalThis.__longlongCodexPrism_2.tick(null)})
+  await wait();check(await shelf.count()===1,'restore when card closes')
+  await page.evaluate(()=>{
+    const a=document.querySelector('[data-composer-surface-variant]'),b=a.cloneNode(true)
+    b.querySelector('[data-longlong-meter]')?.remove();a.replaceWith(b)
+    globalThis.__longlongCodexPrism_2.tick(null)
+  });await wait()
+  check((await frameData()).count===1&&await strip.count()===1,'composer replacement')
+  await tick('working');await waitPose('work')
+  await tick('stopped');await wait()
+  check(await pose()!=='happy','no celebration on interruption')
+  await tick('working');await waitPose('work')
+  await tick('done');await waitPose('happy')
+  await tick('done','OTHER123');await wait()
+  check(await pose()!=='happy','thread switch does not celebrate')
+  await page.emulateMedia({reducedMotion:'reduce'});await wait()
+  check(!(await state()).companions.effects,'system reduced motion')
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.clock.install()
+  await load()
+  await page.mouse.move(5,5)
+  await page.evaluate(()=>{setInterval(()=>globalThis.__longlongCodexPrism_2?.tick(null),1000)})
+  await page.clock.runFor(92200)
+  await waitPose('sleep')
+  check((await state()).companions.asleep,'automatic nap')
+  await pet.click();await waitPose('pat')
+  check(!((await state()).companions.asleep),'pat wakes dragon')
+  await config();await tap('重置站位');await escape()
+  await page.evaluate(name=>globalThis[name].dispose(),apiName)
+  check(await shelf.count()===0&&await strip.count()===0,'cleanup')
+  check(errors.length===0,'no exceptions '+JSON.stringify(errors))
+  check(network.length===0,'no network requests')
+  console.log(count+' GPT dragon checks passed.')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

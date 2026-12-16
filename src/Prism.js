@@ -1,0 +1,608 @@
+// Compiled into the local meter. This function runs in a dedicated, non-privileged world.
+(function startMeter(sheetText,initial,first,testing,createCompanions,catalog,stills,createMotion,createActions,frames,layer) {
+  'use strict';
+  const key='__longlongCodexPrism_2';
+  if (layer ? (window!==window.top||location.href!=='about:blank'||!window.chrome?.webview) : !testing) return {active:false};
+  if (globalThis[key]) globalThis[key].dispose();
+  const defaults={theme:'auto',hue:'blue',design:'prism',style:'vial',dock:'auto',mount:'native',compact:false,motion:true,speed:true,cache:true,quota:true,threshold:85};
+  let prefs={...defaults,...initial}, data=first, disposed=false, changed=false, exit=false;
+  let anchor=null, currentRow=null, editor=null, scheduled=0, open=false, settings=false, petPage=false, lastUpdate=Date.now(), lastInput=null;
+  let minimum=0, lastPayload='', lastPalette='', revision=0, measured='';
+  let queued=false;
+  const scope=new AbortController();
+  function listen(node,type,fn,capture=false){node.addEventListener(type,fn,{capture,signal:scope.signal})}
+  function el(tag,cls,parent,text) {
+    const item=document.createElement(tag);
+    if(cls)item.className=cls;
+    if(text!==undefined)item.textContent=text;
+    if(parent)parent.append(item);
+    return item;
+  }
+  function attr(node,attrs){for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));return node}
+  function css(node,styles){for(const [k,v] of Object.entries(styles))node.style.setProperty(k,v,'important')}
+  function button(parent,cls,title,action,label) {
+    const b=attr(el('button',cls,parent,label),{type:'button',title,'aria-label':title});
+    if(action) listen(b,'click',ev=>{ev.preventDefault();ev.stopPropagation();action(ev)});
+    return b;
+  }
+  function icon(node,name,cls='') {
+    const paths={
+      cog:'M9.3 3.1 10 1.8h4l.7 1.3.4 1.6 1.6.9 1.7-.5 1.5-.1 2 3.5-1 1.2-1.3 1.2v2.2l1.3 1.2 1 1.2-2 3.5-1.5-.1-1.7-.5-1.6.9-.4 1.6-.7 1.3h-4l-.7-1.3-.4-1.6-1.6-.9-1.7.5-1.5.1-2-3.5 1-1.2 1.3-1.2v-2.2L3.1 9.7l-1-1.2 2-3.5 1.5.1 1.7.5 1.6-.9.4-1.6ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+      close:'M6 6l12 12M6 18 18 6',back:'M19 12H5m7-7-7 7 7 7',arrow:'m5 15 7-7 7 7',
+      dock:'M4 5h16v14H4z M4 9h16 M9 14h6',
+      reset:'M4 11a8 8 0 1 1 2 6M4 5v6h6'
+    };
+    const svg=attr(document.createElementNS('http://www.w3.org/2000/svg','svg'),{viewBox:'0 0 24 24','aria-hidden':'true',class:cls,fill:'none',stroke:'currentColor','stroke-width':name==='cog'?1.7:2,'stroke-linecap':'round','stroke-linejoin':'round'});
+    svg.append(attr(document.createElementNS(svg.namespaceURI,'path'),{d:paths[name]})); node.append(svg);return svg;
+  }
+  const host=attr(el('div'),{'data-longlong-meter':'2','contenteditable':'false'});
+  css(host,{'align-self':'center','position':'relative','pointer-events':'auto','height':'26px','min-width':'0','display':'block','overflow':'visible','isolation':'isolate','line-height':'1','box-sizing':'border-box','margin':'0','padding':'0','border':'0','z-index':'1','-webkit-app-region':'no-drag'});
+  const shadow=host.attachShadow({mode:testing?'open':'closed'});
+  const sheet=new CSSStyleSheet(); sheet.replaceSync(sheetText);shadow.adoptedStyleSheets=[sheet];
+  const strip=button(shadow,'strip','查看当前会话用量，右键打开计数器设置',()=>open?close(false):show(false));
+  attr(strip,{'aria-expanded':'false','aria-haspopup':'dialog','aria-controls':'ll-panel'});
+  const primary=el('span','part primary',strip);
+  const parts={},refs={}, gauges=[];
+  function gauge(parent){
+    const vial=attr(el('span','vial',parent),{'aria-hidden':'true'});
+    el('span','fluid',vial);el('span','marks',vial);
+    const round=attr(el('span','round',parent),{'aria-hidden':'true'});
+    gauges.push([vial,round]);
+  }
+  function field(parent,name,tag='span',cls=''){return refs[name]=el(tag,cls,parent,'—')}
+  function set(name,text){ if(refs[name].textContent!==String(text))refs[name].textContent=text }
+  gauge(primary);field(primary,'percent','b');
+  for(const [name,title] of [['total','Token'],['cache','缓存'],['speed',''],['limits','余量']]){
+    const item=parts[name]=el('span','part '+name,strip);
+    if(title) parts[name+'Label']=el('span','label',item,title);
+    if(name==='limits'){
+      field(item,'s1','span','label');field(item,'q1','b');field(item,'s2','span','label weekly');field(item,'q2','b');
+    }else field(item,name,'b');
+  }
+  icon(strip,'arrow','chevron');
+  const panel=attr(el('div','panel',shadow),{id:'ll-panel',role:'dialog','aria-labelledby':'ll-title',popover:'manual',tabindex:'-1'});
+  const header=el('div','header',panel);
+  const back=button(header,'icon back','返回用量明细',()=>show(petPage));icon(back,'back');
+  const title=attr(el('h2','',header,'当前会话'),{id:'ll-title'});
+  const tag=el('span','tag',header,'TOKENS');
+  el('span','spacer',header);
+  const stamp=field(header,'stamp','span','mini');
+  const cog=button(header,'icon','计数器设置',()=>show(true));icon(cog,'cog');
+  const x=button(header,'icon','收起详情，保留小条 (Esc)',()=>close(true));icon(x,'close');
+  const stats=el('div','stats',panel);
+  const deck=el('div','deck',panel);
+  const column=el('aside','instrument',deck);
+  const readout=el('div','gaugeTitle',column);
+  el('span','',readout,'CTX');field(readout,'vialPct','b');
+  const stage=el('div','stage',column);
+  const glass=el('div','glassTube',stage);
+  const liquid=el('div','water',glass);
+  const specks=el('div','bubbles',liquid);
+  const noise=k=>{const r=Math.sin(k*13.841+83.531)*4567.195;return r-Math.floor(r)};
+  for(let i=0;i<51;i++){
+    const b=el('i','',specks);
+    const size=.75+noise(6*i+1)*1.8;
+    b.style.cssText='left:'+(6+noise(6*i+2)*85)+'%;width:'+size+'px;height:'+size+'px;animation-duration:'+(4.3+noise(6*i+3)*6)+'s;animation-delay:-'+(.8+noise(6*i+4)*9)+'s;opacity:'+(0.23+noise(6*i+5)*.63);
+    b.style.top=(1+noise(6*i+6)*96)+'%';
+  }
+  el('div','surface',liquid);el('div','specular',glass);
+  for(let i=1;i<=3;i++){
+    const line=field(stage,'tick'+i,'span','tickMark');
+    line.style.bottom=(i*25)+'%';
+  }
+  const bull=el('div','radial',stage);field(bull,'radialValue','b');
+  field(column,'gaugeRate','span','gaugeRate');
+  const body=el('div','readings',deck);
+  const deskHead=el('div','deskHead',body);
+  el('h2','',deskHead,'上下文窗口');el('span','spacer',deskHead);
+  const deskGear=button(deskHead,'icon','计数器设置',()=>show(true));icon(deskGear,'cog');
+  const toggleShape=button(deskHead,'shapePill','切换试管或圆环',()=>change('style',prefs.style==='vial'?'ring':'vial'));
+  el('i','',toggleShape);field(toggleShape,'visualName');
+  const deskClose=button(deskHead,'icon deskX','收起详情，保留小条 (Esc)',()=>close(true));icon(deskClose,'close');
+  const summary=el('div','headline',body);
+  field(summary,'ctxMain','strong');field(summary,'ctxLeft','span','subtitle');el('span','spacer',summary);field(summary,'ctxUsed','span','countMono');
+  const modelRow=el('div','modelRow',body);el('i','',modelRow);field(modelRow,'modelName','b');
+  const usageTrack=el('div','composition',body);
+  const legend=el('div','legend',body);
+  const segments=[];
+  for(const [i,label] of ['新输入','缓存输入','输出'].entries()) {
+    const part=el('i','split part'+i,usageTrack),key=el('span','legendItem',legend);
+    el('i','part'+i,key);el('span','',key,label);
+    segments.push({part,key});
+  }
+  const marker=el('i','marker',usageTrack);
+  field(legend,'exactLeft','span','exactLeft');
+  const miniGrid=el('div','miniGrid',body);
+  for(const [key,name,suffix,tip] of [
+    ['instant','速率','tok/s','按最近一次输出和生成用时估算，含推理。'],
+    ['first','上轮首字','s','最近一轮完成时记录的首个 Token 延迟。'],
+    ['recentHit','缓存','','最近一次请求的输入缓存命中率。']
+  ]){
+    const cell=el('div','miniCell',miniGrid);cell.title=tip;
+    el('div','caption',cell,name);
+    const inline=el('div','inlineValue',cell);field(inline,key,'b');
+    if(suffix) el('span','unit',inline,suffix);
+    if(key==='recentHit')field(inline,'aggregateHit','span','unit');
+  }
+  const lower=el('div','lower',body);
+  const rowTitle=el('div','deskSub',lower);el('h3','',rowTitle,'Codex');
+  field(rowTitle,'health','span','health');el('span','spacer',rowTitle);field(rowTitle,'timestamp','span','micro');
+  const tabList=attr(el('div','tabList',lower),{role:'group','aria-label':'用量明细'});
+  const tabs=[],pages=[];
+  function selectPage(i) {
+    for(let j=0;j<tabs.length;j++) {tabs[j].setAttribute('aria-pressed',String(j===i));pages[j].hidden=j!==i}
+    if(open)position();
+  }
+  for(const [i,text] of ['剩余额度','会话累计','本次请求'].entries()) {
+    tabs.push(button(tabList,'pageButton',text,()=>selectPage(i),text));
+    pages.push(el('div','meterPage',lower));
+  }
+  for(const i of [1,2]) {
+    const line=el('div','quotaRow',pages[0]);
+    field(line,'qlabel'+i);
+    refs['qbar'+i]=el('i','',el('div','track',line));field(line,'qleft'+i,'b');
+    field(line,'qreset'+i,'span','micro');
+  }
+  for(const idx of [1,2]){
+    const grid=el('div','summaryGrid',pages[idx]);
+    for(const [key,label] of [['all','合计'],['in','输入'],['hit','含缓存'],['out','输出'],['reason','含推理']]){
+      const slot=el('div','',grid);el('span','micro',slot,label);field(slot,'p'+idx+key,'b');
+    }
+  }
+  selectPage(0);
+  const ctx=el('section','context',stats);
+  gauge(ctx);
+  const metrics=el('div','context-copy',ctx);
+  const ctxTop=el('div','context-top',metrics);
+  el('h3','',ctxTop,'上下文占用');field(ctxTop,'pct','strong');
+  field(metrics,'fraction','div','fraction');field(metrics,'remaining','div','note');
+  function section(label,main,cls) {
+    const s=el('section','',stats), row=el('div','heading',s);
+    el('h3','',row,label);field(row,main,main==='quotaTime'?'span':'strong',cls);return s;
+  }
+  const speeds=section('最近输出均速','rate','accent');
+  const times=field(speeds,'duration','div','note details');
+  times.title='按最近一次有计时信息的生成记录估算，已尽量扣除工具等待时间。';
+  const counts=section('会话累计','sum','');
+  const list=el('div','details',counts);
+  for(const [k,n] of [['input','输入（含缓存）'],['cached','缓存命中'],['output','输出（含推理）'],['reason','其中推理']]){
+    const row=el('div','line',list); const name=el('span','',row,n);
+    if(k==='cached')field(name,'hit','span','cache-note');
+    field(row,k,'b',k==='cached'?'accent':'');
+  }
+  el('p','note details',counts,'累计包含多次请求中重复使用的上下文。');
+  const limits=section('剩余额度','quotaTime','mini');
+  const windows=el('div','details',limits);
+  for(const i of [1,2]){
+    const row=el('div','limit',windows);
+    field(row,'name'+i,'span','name');field(row,'limit'+i,'strong');
+    refs['track'+i]=el('i','',el('span','track',row));
+    field(row,'time'+i,'span','note');
+  }
+  const footer=el('div','foot',stats);
+  const dock=button(footer,'plain','切换位置',()=>{change('dock',prefs.dock==='top'?'auto':'top');close(false)});
+  icon(dock,'dock');field(dock,'dockLabel');
+  button(footer,'plain muted exit','隐藏计数器，Codex 继续运行',()=>{exit=true;close(false);host.style.setProperty('visibility','hidden','important')},'退出计数器');
+
+  const options=el('div','options',panel);
+  const petOptions=el('div','petOptions',panel);
+  petOptions.hidden=true;
+  const appearance=el('section','',options);
+  el('h3','',appearance,'计数器配色');
+  const palette=el('div','palettes',appearance);
+  const controls=[];
+  for(const [value,text,color] of [['jade','青玉','#149d88'],['blue','蓝晶','#408be2'],['violet','紫曜','#9367dc'],['amber','琥珀','#db8423']]){
+    const b=button(palette,'palette',text,()=>change('hue',value));
+    el('i','',b).style.background='linear-gradient(150deg, color-mix(in srgb,'+color+' 63%,white), '+color+' 60%,color-mix(in srgb,'+color+' 78%,black))';
+    el('span','',b,text);controls.push({b,key:'hue',value});
+  }
+  function choices(parent,key,title,items){
+    const row=el('div','option '+key,parent);el('span','',row,title);
+    const group=attr(el('div','group',row),{role:'group','aria-label':title});
+    for(const [value,text] of items){
+      const b=button(group,'choice',text,()=>change(key,value),text);
+      controls.push({b,key,value});
+    }
+  }
+  choices(appearance,'theme','外观',[['auto','跟随 Codex'],['light','浅色'],['dark','深色']]);
+  choices(appearance,'design','面板布局',[['prism','双栏'],['classic','经典']]);
+  choices(appearance,'style','上下文指示器',[['vial','动态试管'],['ring','圆环']]);
+  function toggle(parent,key,name) {
+    const row=el('div','option',parent);el('span','',row,name);
+    const b=attr(button(row,'toggle',name,()=>change(key,!prefs[key])),{role:'switch'});
+    controls.push({b,key});
+  }
+  toggle(appearance,'motion','液面动效');
+  const arrangement=el('section','',options);
+  if(layer){
+    choices(arrangement,'mount','窗口连接',[['native','窗口内嵌'],['follow','独立跟随']]);
+    const mode=el('p','note',arrangement);
+    layer.onMount=(attached,fallback)=>{
+      mode.textContent=attached?'已嵌入 Codex 窗口，随窗口一起移动。':fallback?'当前窗口暂不支持内嵌，已自动使用独立跟随。':'移动窗口时暂时收起，松手后恢复。';
+    };
+  }
+  choices(arrangement,'dock','显示位置',[['auto','输入框'],['line','独立一行'],['top','顶栏']]);
+  toggle(arrangement,'compact','只显示上下文');toggle(arrangement,'cache','缓存命中率');
+  toggle(arrangement,'speed','输出速度');toggle(arrangement,'quota','剩余额度');
+  const notice=el('section','',options);
+  choices(notice,'threshold','变色提醒',[[75,'75%'],[80,'80%'],[85,'85%'],[90,'90%'],[0,'关']]);
+  el('p','note',notice,'达到阈值时改变试管颜色，不自动压缩会话。');
+  const foot=el('div','foot',options);
+  button(foot,'plain muted reset','恢复默认',()=>{prefs={...defaults,...companions?.preserve()};changed=true;revision++;refresh(true);schedule();report()},'恢复默认');
+  button(foot,'plain muted exit','退出计数器',()=>{exit=true;close(false);host.style.setProperty('visibility','hidden','important');report()},'退出计数器');
+  button(foot,'plain','完成',()=>show(false),'完成');
+
+  function update(values,quiet=false){
+    if(!Object.keys(values).some(k=>prefs[k]!==values[k]))return;
+    Object.assign(prefs,values);changed=true;revision++;
+    if(!quiet){refresh(true);schedule()}
+    report();
+  }
+  function change(k,v){update({[k]:v})}
+  const companions=createCompanions?.({
+    el,attr,css,button,listen,choices,toggle,update,show,schedule,defaults,catalog,stills,createMotion,createActions,frames,
+    prefs:()=>prefs,stage:petOptions,options,appearance,sheet,testing,layer,
+    isDark:()=>host.hasAttribute('data-dark'),isOpen:()=>open
+  });
+  const nfmt=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
+  const num=n=>Number.isFinite(n)?nfmt.format(n):'—';
+  const pct=(n,d=0)=>!Number.isFinite(n)?'—':n>0 && n<.5*10**-d?'<'+(10**-d)+'%':n<100&&n>100-.5*10**-d?'>'+ (100-10**-d)+'%':Number(n.toFixed(d))+'%';
+  function short(n){
+    if(!Number.isFinite(n))return '—';
+    let i=0;while(n>=999.5 && i<4){n/=1000;i++}
+    return (i===0?num(n):String(Number(n.toFixed(n>=100?0:n>=10?1:2))))+['','K','M','B','T'][i];
+  }
+  const pad=n=>String(n).padStart(2,'0');
+  function time(ms,day){
+    if(!ms)return '—';
+    const d=new Date(ms);
+    return (day?pad(d.getMonth()+1)+'/'+pad(d.getDate())+' ':'')+pad(d.getHours())+':'+pad(d.getMinutes())+(day?'':':'+pad(d.getSeconds()));
+  }
+  function windowName(m,tiny){
+    if(m===10080)return tiny?'周':'每周';
+    if(m%1440===0)return m/1440+(tiny?'d':' 天');
+    if(m%60===0)return m/60+(tiny?'h':' 小时');
+    return m+(tiny?'m':' 分钟');
+  }
+  function tone(el,n){
+    el.classList.toggle('metric-low',n!=null && n<=10);
+    el.classList.toggle('metric-warn',n!=null && n>10 && n<=20);
+  }
+  function humanModel(raw,effort){
+    const s=String(raw||'');
+    const pretty=s.match(/^gpt-/i)?s.replace(/^gpt-/i,'GPT-').replace(/-(?=[a-z])/gi,' ').replace(/ [a-z]/g,m=>m.toUpperCase()):s;
+    const mode=({persistent:'持久',minimal:'最低',low:'低',medium:'中',high:'高',xhigh:'极高',max:'最高'})[effort];
+    return (pretty||'Codex')+(mode?'  ('+mode+')':'');
+  }
+  function kilo(value){
+    if(!Number.isFinite(value))return '—';
+    return value<1000?num(value):Number((value/1000).toFixed(1))+'k';
+  }
+  function deckMode(){
+    const wide=prefs.design==='prism';
+    host.dataset.design=prefs.design;
+    panel.toggleAttribute('data-wide',wide&&!settings);
+    header.hidden=wide&&!settings;
+    stats.hidden=settings||wide;options.hidden=!settings||petPage;deck.hidden=settings||!wide;
+    petOptions.hidden=!petPage;
+    panel.toggleAttribute('data-pets',petPage);
+    if(!settings && wide) {panel.removeAttribute('aria-labelledby');panel.setAttribute('aria-label','上下文窗口')}
+    else {panel.setAttribute('aria-labelledby','ll-title');panel.removeAttribute('aria-label')}
+  }
+  function renderDeck(c,u,r,q) {
+    deckMode();
+    const latest=data.request||{},ttft=data.completed_turn||{};
+    const rate=Number.isFinite(r.estimated_tokens_per_second)?r.estimated_tokens_per_second.toFixed(1):'—';
+    const p=pct(c.percent);
+    set('vialPct',p);set('ctxMain',p);set('radialValue',p);set('gaugeRate',rate==='—'?rate:rate+' tok/s');
+    set('visualName',prefs.style==='vial'?'实体试管':'用量圆环');
+    stage.toggleAttribute('data-round',prefs.style==='ring');
+    for(let i=1;i<=3;i++)set('tick'+i,c.window?kilo(c.window*i/4):'—');
+    set('ctxLeft',Number.isFinite(c.percent)?'已用 · '+pct(Math.max(0,100-c.percent))+' 剩余':'等待记录');
+    set('ctxUsed',kilo(c.used)+' / '+kilo(c.window));
+    refs.ctxUsed.title=num(c.used)+' / '+num(c.window)+' tokens';
+    set('modelName',humanModel(data.model,data.reasoning_effort));refs.modelName.title=data.model||'尚无模型记录';
+    const valid=c.window>0 && c.used>=0 && latest.input!=null && latest.cached_input!=null && latest.output!=null && latest.input>=latest.cached_input && latest.input+latest.output===c.used;
+    const amounts=valid?[latest.input-latest.cached_input,latest.cached_input,latest.output]:[c.used||0,0,0];
+    let from=0;
+    segments.forEach(({part,key},i)=>{
+      const amount=amounts[i],x=c.window?100*from/c.window:0;
+      const width=Math.max(0,Math.min(100-x,c.window?100*amount/c.window:0));
+      part.style.left=x+'%';part.style.width=width+'%';
+      part.hidden=width<=0;key.hidden=!valid;
+      key.title=num(amount)+' tokens';part.title=(valid?['新输入','缓存输入','输出'][i]:'已用')+' '+num(amount);
+      from+=amount;
+    });
+    marker.hidden=!prefs.threshold;marker.style.left=prefs.threshold+'%';
+    marker.title='变色提醒 '+prefs.threshold+'%';
+    set('exactLeft',c.remaining!=null?'剩 '+num(c.remaining):data.status||'暂无记录');
+    refs.exactLeft.title='剩余可用上下文，不是账户额度';
+    set('instant',rate);refs.instant.parentNode.parentNode.title=refs.duration.textContent;
+    const first=ttft.time_to_first_token_ms;
+    set('first',Number.isFinite(first)?(first/1000).toFixed(2):'—');
+    refs.first.parentNode.parentNode.title=ttft.recorded_at_ms?'上轮首个 Token 延迟，记录于 '+time(ttft.recorded_at_ms,true):'本地暂无已完成轮次的首个 Token 计时';
+    set('recentHit',pct(latest.cache_hit_percent,1));
+    set('aggregateHit',u.cache_hit_percent==null?'':'累计 '+pct(u.cache_hit_percent,1));
+    set('timestamp',data.updated_ms?'更新于 '+time(data.updated_ms,false):'等待本地记录');
+    refs.timestamp.title='额度记录 '+time(q.last_record_ms,true)+(data.thread_suffix?'  ·  会话尾号 '+data.thread_suffix:'');
+    const remaining=[];
+    for(const i of [1,2]){
+      const limit=(i===1?q.primary:q.secondary)||{},n=limit.remaining_percent,m=limit.window_minutes||(i===1?300:10080);
+      if(Number.isFinite(n))remaining.push(n);
+      set('qlabel'+i,windowName(m,false));
+      set('qleft'+i,pct(n,1));
+      const reset=limit.expired?'待更新':limit.resets_at?time(limit.resets_at*1000,true)+' 重置':'暂无记录';
+      set('qreset'+i,reset);refs['qreset'+i].title='按本会话最近一次记录，'+reset;
+      refs['qbar'+i].style.width=(n||0)+'%';
+      for(const k of ['qleft','qbar'])tone(refs[k+i],n);
+    }
+    const least=remaining.length?Math.min(...remaining):null;
+    set('health',least==null?'待更新':least<=0?'已用完':least<=10?'偏低':least<=25?'留意':'充裕');
+    tone(refs.health,least);
+    refs.health.title='基于本会话最新记录，取各时段的较低剩余比例';
+    for(const idx of [1,2]){
+      const values=idx===1?u:latest;
+      const val={all:idx===1?u.total:c.used,in:values.input,hit:values.cached_input,out:values.output,reason:values.reasoning_output};
+      for(const [key,n] of Object.entries(val)){
+        set('p'+idx+key,num(n));
+        refs['p'+idx+key].title=num(n)+' tokens';
+      }
+    }
+    if(prefs.design==='prism') {
+      set('cache',pct(latest.cache_hit_percent??u.cache_hit_percent,1));
+      set('speed',rate==='—'?rate:rate+' tok/s');
+      parts.cache.title='本次请求的缓存命中率，累计 '+pct(u.cache_hit_percent,1);
+    } else parts.cache.title='累计缓存命中率';
+  }
+  function theme() {
+    const system=document.documentElement.classList.contains('dark') || getComputedStyle(document.body).colorScheme==='dark';
+    const dark=prefs.theme==='auto'?system:prefs.theme==='dark';
+    const current=prefs.hue+dark+prefs.motion;
+    if(lastPalette===current)return;
+    lastPalette=current;host.dataset.theme=prefs.hue;host.toggleAttribute('data-dark',dark);host.toggleAttribute('data-still',!prefs.motion);
+    companions?.theme(dark);
+  }
+  function refresh(force=false) {
+    theme();
+    const stamp=JSON.stringify(data);
+    if(!force && stamp===lastPayload)return;lastPayload=stamp;measured='';
+    for(const [v,r] of gauges){v.hidden=prefs.style!=='vial';r.hidden=!v.hidden}
+    for(const {b,key,value} of controls) {
+      if(value===undefined)b.setAttribute('aria-checked',String(!!prefs[key]));
+      else b.setAttribute('aria-pressed',String(prefs[key]===value));
+      b.disabled=(key==='motion'&&prefs.style!=='vial')||(['quota','speed','cache'].includes(key)&&prefs.compact)||
+        (['petSnow','petSocial','petUnsteady'].includes(key)&&(!prefs.petEffects||matchMedia('(prefers-reduced-motion: reduce)').matches))||
+        (['petSocial','petUnsteady'].includes(key)&&prefs.petIdle==='quiet')||
+        (key==='petSocial'&&!prefs.petFaces)||(key==='petUnsteady'&&prefs.petDrop==='instant');
+    }
+    const c=data.context||{},u=data.cumulative||{},r=data.recent||{},q=data.limits||{};
+    const percent=pct(c.percent);
+    host.style.setProperty('--amount',Math.max(0,Math.min(100,c.percent||0))+'%');
+    host.toggleAttribute('data-empty',!(c.percent>0));
+    host.dataset.level=prefs.threshold && c.percent>=prefs.threshold?(c.percent>=95?'high':'warn'):'ok';
+    strip.toggleAttribute('data-alert',host.dataset.level!=='ok');
+    const rate=Number.isFinite(r.estimated_tokens_per_second)?r.estimated_tokens_per_second.toFixed(1):'—';
+    set('percent',percent);set('pct',percent);set('total',short(u.total));set('cache',pct(u.cache_hit_percent,1));
+    set('speed',rate==='—'?rate:rate+' t/s');set('stamp',data.updated_ms?time(data.updated_ms,false):'');
+    refs.stamp.title=data.updated_ms?'记录时间 '+time(data.updated_ms,true)+'  ·  会话尾号 '+data.thread_suffix:'尚无用量记录';
+    set('fraction',num(c.used)+' / '+num(c.window));
+    set('remaining',c.remaining!=null?'剩余约 '+num(c.remaining)+' tokens':data.updated_ms?'暂未记录上下文容量':data.status||'等待本地会话记录');
+    set('rate',rate==='—'?rate:rate+' tokens/s');
+    set('duration',r.milliseconds?num(r.output_tokens)+' 个输出 Token  ·  '+(r.milliseconds/1000).toFixed(2)+' 秒  ·  '+(r.includes_reasoning?'含推理':'不含推理')+'  ·  估算':'等待有计时信息的输出记录');
+    set('sum',num(u.total));set('input',num(u.input));set('hit',pct(u.cache_hit_percent,1));set('cached',num(u.cached_input));set('output',num(u.output));set('reason',num(u.reasoning_output));
+    set('quotaTime',q.last_record_ms?'按本会话最近一次记录':'本会话暂无额度记录');
+    refs.quotaTime.title='记录时间  '+time(q.last_record_ms,true);
+    for(const i of [1,2]){
+      const limit=(i===1?q.primary:q.secondary)||{},n=limit.remaining_percent,m=limit.window_minutes||(i===1?300:10080);
+      set('s'+i,windowName(m,true));set('name'+i,windowName(m,false));
+      set('q'+i,pct(n,1));set('limit'+i,pct(n,1));
+      set('time'+i,limit.expired?'到期，等待更新':limit.resets_at?time(limit.resets_at*1000,true)+' 重置':'暂无记录');
+      refs['track'+i].style.width=(n||0)+'%';
+      for(const k of ['q','limit','track'])tone(refs[k+i],n);
+    }
+    set('dockLabel',prefs.dock==='top'?'嵌入输入框':'移到会话顶栏');
+    renderDeck(c,u,r,q);
+    companions?.refresh(data);
+    strip.title='上下文 '+percent+'  ·  累计 '+num(u.total)+' tokens\n单击查看明细，右键打开设置';
+    strip.setAttribute('aria-label','当前会话上下文 '+percent+'，单击查看用量详情');
+    schedule();
+  }
+  function position(){
+    if(!open||!panel.isConnected)return;
+    const b=strip.getBoundingClientRect(),W=innerWidth,H=innerHeight;
+    const above=b.top-14,below=H-b.bottom-14,up=above>=below;
+    panel.style.maxHeight=Math.max(110,Math.max(above,below)-3)+'px';
+    const pb=panel.getBoundingClientRect();
+    const x=Math.max(8,Math.min(W-pb.width-8,b.left+(b.width-pb.width)/2));
+    const y=Math.max(8,up?b.top-pb.height-7:b.bottom+7);
+    panel.style.left=Math.round(x)+'px';panel.style.top=Math.round(y)+'px';
+    panel.style.transformOrigin=up?'center bottom':'center top';
+  }
+  function show(config=false){
+    if(!host.isConnected||exit)return;
+    if(!open)lastInput=document.activeElement;
+    open=true; settings=!!config;petPage=config==='pets'&&!!companions;
+    deckMode();back.hidden=!config;
+    attr(back,{title:petPage?'返回计数器设置':'返回用量明细','aria-label':petPage?'返回计数器设置':'返回用量明细'});
+    title.textContent=petPage?'AI 娘桌宠':config?'计数器设置':'当前会话';tag.textContent=petPage?'':config?'METER':'TOKENS';
+    cog.hidden=config;stamp.hidden=config;
+    companions?.panel(true,petPage);
+    strip.setAttribute('aria-expanded','true');
+    if(!panel.matches(':popover-open'))panel.showPopover();
+    panel.scrollTop=0;position();panel.focus({preventScroll:true});report();
+  }
+  function close(restore){
+    if(!open)return;open=false;
+    companions?.panel(false,false);
+    if(panel.matches(':popover-open'))panel.hidePopover();
+    strip.setAttribute('aria-expanded','false');
+    if(restore) (lastInput?.isConnected && lastInput!==document.body?lastInput:strip).focus({preventScroll:true});
+    lastInput=null;report();
+  }
+  listen(strip,'contextmenu',e=>{e.preventDefault();e.stopPropagation();show(true)});
+  for(const event of ['pointerdown','mousedown','click','dblclick','contextmenu'])listen(shadow,event,e=>e.stopPropagation());
+  listen(document,'pointerdown',e=>{if(open&&!e.composedPath().includes(host))close(false)},true);
+  listen(document,'keydown',e=>{
+    if(open && e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close(true)}
+  },true);
+  listen(shadow,'keydown',e=>e.stopPropagation());
+  listen(document,'focusin',e=>{if(open && !e.composedPath().includes(host))close(false)},true);
+  listen(window,'blur',()=>close(false));
+  listen(document,'visibilitychange',()=>{host.toggleAttribute('data-paused',document.hidden);if(document.hidden)close(false);else schedule()});
+  listen(window,'resize',schedule);
+  const watch=new ResizeObserver(schedule);
+  const changes=new MutationObserver(schedule);
+  const colors=new MutationObserver(()=>theme());
+  colors.observe(document.documentElement,{attributes:true,attributeFilter:['class','style','data-theme']});
+  function schedule(){
+    if(!scheduled&&!disposed&&!exit)scheduled=requestAnimationFrame(()=>{scheduled=0;layout()});
+  }
+  function measure(width) {
+    parts.total.hidden=prefs.compact;parts.cache.hidden=prefs.compact||!prefs.cache;
+    parts.speed.hidden=prefs.compact||!prefs.speed;parts.limits.hidden=prefs.compact||!prefs.quota;
+    parts.totalLabel.hidden=parts.cacheLabel.hidden=parts.limitsLabel.hidden=false;
+    const prism=prefs.design==='prism';
+    refs.s2.hidden=refs.q2.hidden=prism&&width<420;
+    if(prism){
+      parts.limitsLabel.hidden=true;
+      parts.totalLabel.hidden=true;
+      parts.total.hidden=prefs.compact||width<413;
+      gauges[0][0].hidden=true;gauges[0][1].hidden=false;
+    }
+    strip.toggleAttribute('data-tight',width<400);
+    strip.querySelector('.chevron').style.removeProperty('display');
+    for(const k of (prism?['total','cache','speed','limits']:['limitsLabel','totalLabel','cache','speed','limits','total'])){
+      if(strip.scrollWidth<=strip.clientWidth+1)break;
+      parts[k].hidden=true;
+    }
+    if(strip.scrollWidth>strip.clientWidth+1)strip.querySelector('.chevron').style.display='none';
+    else strip.querySelector('.chevron').style.removeProperty('display');
+  }
+  function connect(parent,before,kind,width){
+    if(!parent || width<86)return detach();
+    const moved=host.parentNode!==parent || host.dataset.placement!==kind;
+    const top=kind==='top',own=kind==='line';
+    const rounded=Math.floor(width);
+    if(moved||minimum!==rounded) {
+      minimum=rounded;
+      css(host,{'position':top?'fixed':'relative','top':top?'5px':'auto','left':top?'50%':'auto','transform':top?'translateX(-50%)':'none',
+        'z-index':top?'295':'1','width':rounded+'px','height':'26px','flex':'0 0 '+(own?'26px':rounded+'px'),
+        'max-width':top?'60vw':'100%','margin':own?'0 auto 7px':'0','align-self':'center'});
+      host.dataset.placement=kind;
+      if(host.parentNode!==parent) {
+        const was=open;
+        if(was)close(false);
+        parent.insertBefore(host,before);
+        if(was)show(petPage?'pets':settings);
+      }
+    }
+    if(host.style.visibility==='hidden'&&!exit)host.style.removeProperty('visibility');
+    const snapshot=kind+':'+rounded;
+    if(measured!==snapshot){measure(rounded);measured=snapshot}
+    companions?.layout(editor,anchor);
+    if(open)position();
+  }
+  function detach(){
+    close(false);companions?.detach();if(host.parentNode)host.remove();minimum=0;
+  }
+  function layout(){
+    if(disposed || exit || !document.body)return;
+    if(layer){
+      const box=layer.fit(prefs);
+      if(!box)return detach();
+      anchor=editor=layer.rim;
+      if(host.parentNode!==document.body)document.body.append(host);
+      css(host,{'position':'fixed','top':box.y+'px','left':box.x+'px','width':box.width+'px','height':'26px',
+        'transform':'none','display':'block','z-index':'3'});
+      host.dataset.placement=box.kind;
+      host.toggleAttribute('data-layer',true);
+      const stamp='native/'+box.kind+'/'+box.width;
+      if(measured!==stamp){measure(box.width);measured=stamp}
+      companions?.layout(editor,anchor);
+      if(open)position();
+      return;
+    }
+    const candidates=[...document.querySelectorAll('[data-codex-composer][contenteditable="true"]')].filter(e=>e.clientWidth>120 && e.getBoundingClientRect().bottom>0);
+    const main=candidates.find(e=>e===document.activeElement)||candidates.sort((a,b)=>b.getBoundingClientRect().bottom-a.getBoundingClientRect().bottom)[0];
+    const rows=main?.closest('[data-composer-rows]'),body=rows?.closest('[data-composer-body]');
+    if(!body || rows.parentNode!==body || body.getBoundingClientRect().width<140){editor=null;anchor=null;currentRow=null;watch.disconnect();changes.disconnect();return detach()}
+    const lead=rows.querySelector('[data-composer-leading-controls]'),trail=rows.querySelector('[data-composer-trailing-controls]');
+    const row=lead?.parentNode;
+    if(main!==editor || anchor!==body || row!==currentRow){
+      watch.disconnect();changes.disconnect();editor=main;anchor=body;currentRow=row;
+      watch.observe(body);watch.observe(rows);
+      if(row)watch.observe(row);
+      for(const el of rows.querySelectorAll('button')) watch.observe(el);
+      changes.observe(rows,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-expanded','data-state','data-composer-rows']});
+    }
+    const rowWidth=rows.getBoundingClientRect().width;
+    if(prefs.dock==='top'&&innerWidth>630){
+      return connect(document.body,null,'top',prefs.compact?100:Math.max(95,Math.min(innerWidth-675,506)));
+    }
+    if(prefs.dock==='auto' && row && row===trail?.parentNode && getComputedStyle(row).display==='flex' && !row.contains(main)){
+      const rect=row.getBoundingClientRect();
+      const left=[...lead.querySelectorAll('button')].map(e=>e.getBoundingClientRect()).filter(b=>b.width>0&&b.height>0);
+      const right=[...trail.querySelectorAll('button')].map(e=>e.getBoundingClientRect()).filter(b=>b.width>0&&b.height>0);
+      if(left.length && right.length && rect.height>=25 && rect.height<=45) {
+        let l=Math.max(...left.map(b=>b.right)), r=Math.min(...right.map(b=>b.left));
+        const over=Math.max(0,Math.max(...right.map(b=>b.right))-rect.right);
+        const available=Math.floor(r-l-over-14);
+        if(available>=108) {
+          connect(row,trail,'inline',prefs.compact?100:Math.min(available,510));
+          const m=host.getBoundingClientRect();
+          const newLeft=Math.max(...[...lead.querySelectorAll('button')].map(b=>b.getBoundingClientRect().right));
+          const newRight=Math.min(...[...trail.querySelectorAll('button')].filter(b=>b.clientWidth>0).map(b=>b.getBoundingClientRect().left));
+          if(m.left>=newLeft+2&&m.right<=newRight-2&&m.top>=rect.top-1&&m.bottom<=rect.bottom+1&&m.width>=86&&row.scrollWidth<=row.clientWidth+1)return;
+        }
+      }
+    }
+    connect(body,rows,'line',prefs.compact?100:Math.min(510,rowWidth-24));
+  }
+  const watchdog=setInterval(()=>{
+    if(!layer&&Date.now()-lastUpdate>16000)dispose();
+    else if(!document.hidden&&(!host.isConnected||!editor?.isConnected))schedule();
+  },2500);
+  function dispose(){
+    if(disposed)return;disposed=true;
+    clearInterval(watchdog);scope.abort();watch.disconnect();changes.disconnect();colors.disconnect();
+    if(scheduled)cancelAnimationFrame(scheduled);
+    detach();companions?.dispose();delete globalThis[key];
+  }
+  function status(){
+    return {active:host.isConnected && Boolean(host.offsetWidth),placement:host.dataset.placement||'none',open,settings:settings&&open,petPage:petPage&&open,companions:companions?.status(),exit,changed,revision,prefs:changed?prefs:null,available:!!document.querySelector('[data-codex-composer]')};
+  }
+  function tick(payload,request,saved){
+    lastUpdate=Date.now();
+    if(saved===revision)changed=false;
+    if(exit)return status();
+    if(payload)data=payload;
+    if(!host.isConnected||!editor?.isConnected)layout();
+    else if(!open && payload)schedule();
+    if(payload)refresh();
+    companions?.check();
+    if(request==='show')show(false);
+    if(request==='settings')show(true);
+    if(request==='pets')show('pets');
+    if(request==='close')close(false);
+    return status();
+  }
+  function pictures(batch){
+    lastUpdate=Date.now();
+    companions?.supply(batch);
+    return status();
+  }
+  // The stand-alone WebView contains only local plugin UI. Coalesce changes
+  // from a single gesture into one save and send no editor or page data.
+  function report(){
+    if(!layer||queued||disposed)return;
+    queued=true;
+    queueMicrotask(()=>{
+      queued=false;
+      if(!disposed)layer.report({open,exit,revision,prefs:changed?prefs:null});
+    });
+  }
+  globalThis[key]={tick,dispose,status,pictures};
+  if(layer)layer.bind(tick,pictures,schedule,scope.signal,(native,fallback)=>layer.onMount(native,fallback));
+  refresh(true);layout();
+  return status();
+})
