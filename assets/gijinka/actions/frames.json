@@ -1434,5 +1434,725 @@
     184,
     428,
     434
+  ],
+  "gpt-idle0": [
+    "anim-idle-gpt",
+    60,
+    16,
+    341,
+    410,
+    162,
+    407,
+    416
+  ],
+  "gpt-idle1": [
+    "anim-idle-gpt",
+    505,
+    17,
+    341,
+    409,
+    161,
+    406,
+    416
+  ],
+  "gpt-idle2": [
+    "anim-idle-gpt",
+    918,
+    13,
+    377,
+    413,
+    189,
+    410,
+    416
+  ],
+  "gpt-idle3": [
+    "anim-idle-gpt",
+    1347,
+    11,
+    412,
+    415,
+    204,
+    412,
+    416
+  ],
+  "gpt-idle4": [
+    "anim-idle-gpt",
+    63,
+    463,
+    338,
+    408,
+    159,
+    405,
+    416
+  ],
+  "gpt-idle5": [
+    "anim-idle-gpt",
+    505,
+    462,
+    340,
+    408,
+    162,
+    405,
+    416
+  ],
+  "gpt-idle6": [
+    "anim-idle-gpt",
+    937,
+    460,
+    354,
+    411,
+    171,
+    408,
+    416
+  ],
+  "gpt-idle7": [
+    "anim-idle-gpt",
+    1391,
+    457,
+    344,
+    414,
+    161,
+    411,
+    416
+  ],
+  "gpt-rest0": [
+    "anim-rest-gpt",
+    99,
+    9,
+    298,
+    379,
+    142,
+    376,
+    384
+  ],
+  "gpt-rest1": [
+    "anim-rest-gpt",
+    520,
+    6,
+    313,
+    382,
+    151,
+    379,
+    384
+  ],
+  "gpt-rest2": [
+    "anim-rest-gpt",
+    948,
+    8,
+    324,
+    380,
+    151,
+    377,
+    384
+  ],
+  "gpt-rest3": [
+    "anim-rest-gpt",
+    1366,
+    4,
+    337,
+    384,
+    163,
+    381,
+    384
+  ],
+  "gpt-rest4": [
+    "anim-rest-gpt",
+    99,
+    452,
+    299,
+    380,
+    143,
+    377,
+    384
+  ],
+  "gpt-rest5": [
+    "anim-rest-gpt",
+    533,
+    456,
+    296,
+    376,
+    140,
+    373,
+    384
+  ],
+  "gpt-rest6": [
+    "anim-rest-gpt",
+    952,
+    451,
+    309,
+    382,
+    168,
+    379,
+    384
+  ],
+  "gpt-rest7": [
+    "anim-rest-gpt",
+    1383,
+    461,
+    310,
+    372,
+    174,
+    369,
+    384
+  ],
+  "gemini-idle0": [
+    "anim-idle-gemini",
+    60,
+    10,
+    323,
+    424,
+    153,
+    421,
+    424
+  ],
+  "gemini-idle1": [
+    "anim-idle-gemini",
+    498,
+    15,
+    328,
+    418,
+    157,
+    415,
+    424
+  ],
+  "gemini-idle2": [
+    "anim-idle-gemini",
+    939,
+    13,
+    329,
+    421,
+    158,
+    418,
+    424
+  ],
+  "gemini-idle3": [
+    "anim-idle-gemini",
+    1378,
+    13,
+    338,
+    420,
+    161,
+    417,
+    424
+  ],
+  "gemini-idle4": [
+    "anim-idle-gemini",
+    63,
+    456,
+    320,
+    419,
+    153,
+    416,
+    424
+  ],
+  "gemini-idle5": [
+    "anim-idle-gemini",
+    496,
+    453,
+    329,
+    422,
+    163,
+    419,
+    424
+  ],
+  "gemini-idle6": [
+    "anim-idle-gemini",
+    892,
+    453,
+    378,
+    422,
+    210,
+    419,
+    424
+  ],
+  "gemini-idle7": [
+    "anim-idle-gemini",
+    1337,
+    454,
+    384,
+    421,
+    209,
+    418,
+    424
+  ],
+  "gemini-rest0": [
+    "anim-rest-gemini",
+    78,
+    9,
+    309,
+    401,
+    154,
+    398,
+    404
+  ],
+  "gemini-rest1": [
+    "anim-rest-gemini",
+    521,
+    10,
+    305,
+    400,
+    153,
+    397,
+    404
+  ],
+  "gemini-rest2": [
+    "anim-rest-gemini",
+    960,
+    6,
+    309,
+    404,
+    158,
+    401,
+    404
+  ],
+  "gemini-rest3": [
+    "anim-rest-gemini",
+    1405,
+    6,
+    316,
+    404,
+    156,
+    401,
+    404
+  ],
+  "gemini-rest4": [
+    "anim-rest-gemini",
+    78,
+    451,
+    305,
+    403,
+    154,
+    400,
+    404
+  ],
+  "gemini-rest5": [
+    "anim-rest-gemini",
+    520,
+    451,
+    306,
+    404,
+    155,
+    401,
+    404
+  ],
+  "gemini-rest6": [
+    "anim-rest-gemini",
+    961,
+    455,
+    306,
+    399,
+    157,
+    396,
+    404
+  ],
+  "gemini-rest7": [
+    "anim-rest-gemini",
+    1409,
+    450,
+    308,
+    404,
+    153,
+    401,
+    404
+  ],
+  "claude-idle0": [
+    "anim-idle-claude",
+    58,
+    13,
+    336,
+    414,
+    162,
+    411,
+    414
+  ],
+  "claude-idle1": [
+    "anim-idle-claude",
+    502,
+    13,
+    336,
+    414,
+    162,
+    411,
+    414
+  ],
+  "claude-idle2": [
+    "anim-idle-claude",
+    927,
+    13,
+    359,
+    414,
+    180,
+    411,
+    414
+  ],
+  "claude-idle3": [
+    "anim-idle-claude",
+    1375,
+    13,
+    356,
+    414,
+    176,
+    411,
+    414
+  ],
+  "claude-idle4": [
+    "anim-idle-claude",
+    58,
+    457,
+    336,
+    414,
+    161,
+    411,
+    414
+  ],
+  "claude-idle5": [
+    "anim-idle-claude",
+    498,
+    457,
+    340,
+    414,
+    166,
+    411,
+    414
+  ],
+  "claude-idle6": [
+    "anim-idle-claude",
+    929,
+    457,
+    364,
+    414,
+    177,
+    411,
+    414
+  ],
+  "claude-idle7": [
+    "anim-idle-claude",
+    1369,
+    457,
+    370,
+    414,
+    182,
+    411,
+    414
+  ],
+  "claude-rest0": [
+    "anim-rest-claude",
+    63,
+    8,
+    312,
+    411,
+    157,
+    408,
+    411
+  ],
+  "claude-rest1": [
+    "anim-rest-claude",
+    508,
+    8,
+    312,
+    410,
+    156,
+    407,
+    411
+  ],
+  "claude-rest2": [
+    "anim-rest-claude",
+    951,
+    10,
+    354,
+    409,
+    157,
+    406,
+    411
+  ],
+  "claude-rest3": [
+    "anim-rest-claude",
+    1395,
+    8,
+    356,
+    410,
+    157,
+    407,
+    411
+  ],
+  "claude-rest4": [
+    "anim-rest-claude",
+    64,
+    452,
+    312,
+    411,
+    157,
+    408,
+    411
+  ],
+  "claude-rest5": [
+    "anim-rest-claude",
+    508,
+    452,
+    312,
+    411,
+    156,
+    408,
+    411
+  ],
+  "claude-rest6": [
+    "anim-rest-claude",
+    951,
+    452,
+    312,
+    411,
+    157,
+    408,
+    411
+  ],
+  "claude-rest7": [
+    "anim-rest-claude",
+    1395,
+    459,
+    328,
+    404,
+    157,
+    401,
+    411
+  ],
+  "deepseek-idle0": [
+    "anim-idle-deepseek",
+    63,
+    4,
+    349,
+    412,
+    158,
+    409,
+    413
+  ],
+  "deepseek-idle1": [
+    "anim-idle-deepseek",
+    503,
+    4,
+    355,
+    412,
+    162,
+    409,
+    413
+  ],
+  "deepseek-idle2": [
+    "anim-idle-deepseek",
+    940,
+    5,
+    351,
+    412,
+    167,
+    409,
+    413
+  ],
+  "deepseek-idle3": [
+    "anim-idle-deepseek",
+    1382,
+    4,
+    362,
+    412,
+    170,
+    409,
+    413
+  ],
+  "deepseek-idle4": [
+    "anim-idle-deepseek",
+    64,
+    449,
+    351,
+    411,
+    157,
+    408,
+    413
+  ],
+  "deepseek-idle5": [
+    "anim-idle-deepseek",
+    499,
+    447,
+    360,
+    413,
+    165,
+    410,
+    413
+  ],
+  "deepseek-idle6": [
+    "anim-idle-deepseek",
+    943,
+    448,
+    359,
+    412,
+    164,
+    409,
+    413
+  ],
+  "deepseek-idle7": [
+    "anim-idle-deepseek",
+    1363,
+    447,
+    382,
+    413,
+    188,
+    410,
+    413
+  ],
+  "deepseek-rest0": [
+    "anim-rest-deepseek",
+    67,
+    9,
+    330,
+    402,
+    157,
+    399,
+    404
+  ],
+  "deepseek-rest1": [
+    "anim-rest-deepseek",
+    510,
+    9,
+    330,
+    402,
+    158,
+    399,
+    404
+  ],
+  "deepseek-rest2": [
+    "anim-rest-deepseek",
+    952,
+    9,
+    353,
+    402,
+    160,
+    399,
+    404
+  ],
+  "deepseek-rest3": [
+    "anim-rest-deepseek",
+    1389,
+    7,
+    360,
+    404,
+    166,
+    401,
+    404
+  ],
+  "deepseek-rest4": [
+    "anim-rest-deepseek",
+    66,
+    452,
+    331,
+    403,
+    158,
+    400,
+    404
+  ],
+  "deepseek-rest5": [
+    "anim-rest-deepseek",
+    510,
+    452,
+    331,
+    403,
+    157,
+    400,
+    404
+  ],
+  "deepseek-rest6": [
+    "anim-rest-deepseek",
+    954,
+    452,
+    331,
+    403,
+    158,
+    400,
+    404
+  ],
+  "deepseek-rest7": [
+    "anim-rest-deepseek",
+    1395,
+    463,
+    334,
+    392,
+    160,
+    389,
+    404
+  ],
+  "claude-office0": [
+    "anim-office-claude",
+    57,
+    5,
+    339,
+    430,
+    165,
+    427,
+    436
+  ],
+  "claude-office1": [
+    "anim-office-claude",
+    504,
+    5,
+    337,
+    430,
+    161,
+    427,
+    436
+  ],
+  "claude-office2": [
+    "anim-office-claude",
+    948,
+    5,
+    336,
+    430,
+    161,
+    427,
+    436
+  ],
+  "claude-office3": [
+    "anim-office-claude",
+    1392,
+    5,
+    335,
+    430,
+    160,
+    427,
+    436
+  ],
+  "claude-office4": [
+    "anim-office-claude",
+    49,
+    451,
+    353,
+    427,
+    173,
+    424,
+    436
+  ],
+  "claude-office5": [
+    "anim-office-claude",
+    451,
+    450,
+    417,
+    428,
+    214,
+    425,
+    436
+  ],
+  "claude-office6": [
+    "anim-office-claude",
+    891,
+    459,
+    433,
+    419,
+    218,
+    416,
+    436
+  ],
+  "claude-office7": [
+    "anim-office-claude",
+    1370,
+    452,
+    364,
+    426,
+    182,
+    423,
+    436
   ]
 }

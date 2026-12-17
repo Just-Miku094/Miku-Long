@@ -36,7 +36,7 @@ $state.layer | Select-Object ready,loaded,count,inline,mode,attached,fallback
 & .\tests\DesktopEntry.ps1
 node .\tests\CheckServer.cjs (Get-CodexExecutable)
 if ($LASTEXITCODE) { throw 'MCP verification failed' }
-foreach ($case in 'Motion','Workspace','Party','Activity','Bumps','Flight','Drops','Team','Prism','Dragon','Installed') {
+foreach ($case in 'Motion','Workspace','Party','Activity','Idle','Bumps','Flight','Drops','Team','Prism','Dragon','Installed') {
     node ".\tests\$case.cjs"
     if ($LASTEXITCODE) { throw "Test failed ($case)" }
 }

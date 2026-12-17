@@ -14,8 +14,8 @@ using Obj=System.Collections.Generic.Dictionary<string,object>;
 [assembly: AssemblyTitle("Miku-Long · Token 计数器")]
 [assembly: AssemblyCompany("Miku-Long")]
 [assembly: AssemblyProduct("Miku-Long")]
-[assembly: AssemblyVersion("2.11.0.0")]
-[assembly: AssemblyFileVersion("2.11.0.0")]
+[assembly: AssemblyVersion("2.12.0.0")]
+[assembly: AssemblyFileVersion("2.12.0.0")]
 
 namespace Longlong {
     internal static class Program {
@@ -90,7 +90,7 @@ namespace Longlong {
                         if(method=="initialize") {
                             string v=p.Str("protocolVersion");
                             if(v!="2025-11-25" && v!="2025-06-18" && v!="2025-03-26" && v!="2024-11-05") v="2025-06-18";
-                            result=Response(id,new {protocolVersion=v,capabilities=new {tools=new {}},serverInfo=new {name="longlong-meter",version="2.11.0"}});
+                            result=Response(id,new {protocolVersion=v,capabilities=new {tools=new {}},serverInfo=new {name="longlong-meter",version="2.12.0"}});
                         } else if(method=="ping") result=Response(id,new {});
                         else if(method=="tools/list") result=Response(id,Tools());
                         else if(method=="tools/call") {

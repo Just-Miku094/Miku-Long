@@ -21,7 +21,11 @@ try{
         $ui+="/r:$sdk\Microsoft.Web.WebView2.Core.dll","/r:$sdk\Microsoft.Web.WebView2.Wpf.dll"
     }
     $companionAssets=@('/resource:src\Layer.js,Layer.js','/resource:src\Companions.js,Companions.js','/resource:src\Motion.js,Motion.js','/resource:src\Actions.js,Actions.js','/resource:src\Companions.css,Companions.css','/resource:assets\gijinka\catalog.json,catalog.json','/resource:assets\gijinka\actions\frames.json,frames.json')
-    foreach($sheet in 'lift-sun','lift-moon','home','walk-gpt','walk-gemini','walk-claude','walk-deepseek','air-moon','air-sun','land-moon','land-sun','tumble','recover-gpt','recover-gemini','recover-claude','recover-deepseek','social-gpt','social-gemini','social-claude','social-deepseek'){
+    $sheets=@('lift-sun','lift-moon','home','air-moon','air-sun','land-moon','land-sun','tumble','office-claude')
+    foreach($kind in 'walk','recover','social','idle','rest'){
+        foreach($who in 'gpt','gemini','claude','deepseek'){$sheets+="$kind-$who"}
+    }
+    foreach($sheet in $sheets){
         $asset=Get-Item -LiteralPath "assets\gijinka\actions\anim-$sheet.webp"
         if($asset.Length -lt 1 -or $asset.Length -gt 800000){throw "Embedded action sheet exceeds the transport limit $sheet"}
         $companionAssets+="/resource:assets\gijinka\actions\anim-$sheet.webp,anim-$sheet.webp"

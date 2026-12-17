@@ -60,7 +60,7 @@ foreach ($case in 'Prism','Installed') {
 }
 ```
 
-预期能看到 `Enabled` 为真、`Bridge` 为 `longlong_meter`，空配置下用量为空是正常现象。公开版会验证 46 张 WebP 和 148 帧动作。源码修改后如果只运行旧的程序，效果不会更新，先重新编译。
+预期能看到 `Enabled` 为真、`Bridge` 为 `longlong_meter`，空配置下用量为空是正常现象。v2.11.0 练习版会验证 46 张 WebP 和 148 帧动作。v2.12.0 公开素材构建会验证 55 张 WebP 和 220 帧动作。源码修改后如果只运行旧的程序，效果不会更新，先重新编译。
 
 ## 从哪里开始改
 
@@ -132,16 +132,22 @@ if ($LASTEXITCODE) { throw '示例撤回失败' }
 | 试管、主题、缩放、面板和输入框 | `Prism.cjs`、`Workspace.cjs`，另跑 `-Target Composer` 和 `-Target Layer` |
 | 抛出、反弹、下落和着地 | `Motion.cjs`、`Flight.cjs`、`Drops.cjs` |
 | 撞倒、起身、打招呼、叠罗汉 | `Bumps.cjs`、`Party.cjs`、`Team.cjs` |
-| 闲时活动、表情和角色切换 | `Activity.cjs`、`Dragon.cjs`、`Team.cjs` |
+| 闲时活动、表情和角色切换 | `Activity.cjs`、`Idle.cjs`、`Dragon.cjs`、`Team.cjs` |
 | 打包素材和缺图回退 | 构建后运行 `Installed.cjs`。显式加 `--installed` 会读取当前 CODEX_HOME 下的已安装版本 |
 | 启动、绑定、还原和用量工具 | 隔离安装后运行 `DesktopEntry.ps1`、`CheckServer.cjs`。前者模拟快捷方式和启动参数，不会关闭真实 Codex |
 
 桌宠测试建议额外观察三个场景。一个伙伴散步时在模拟输入框打字，正在走路的伙伴不应回到原位。低空抛出时应沿抛物线飞过下方同伴。叠满后点彩虹，四位伙伴应各自落下并恢复。模拟测试里的会话和用量都由 `tests/Fixture.cjs` 提供，避免用私人聊天记录当样例。
 
+### 继续做闲时动作
+
+2.12.0 的 `src/Actions.js` 用 `pastimes` 保存每位角色的连续动作。每一拍写帧序号、停留毫秒数和可选的特效名。`src/Companions.js` 的 `startHabit` 负责轮换，`routines` 按实际经过的时间取帧。动作画册也用同一张时间表。新动作需要在 `titles` 加上按钮名。保持每段动作的脚底和比例一致，新增图集后同步帧索引、构建清单、资源数检查和署名。
+
+运行 `node .\tests\Idle.cjs` 检查自动轮换、点播、鼠标接管、输入框边界及减少动态效果。安装 Playwright 和 sharp 后，可用 `node .\tools\PreviewIdle.cjs` 录制合集，或加 `--office` 只录 Claude 的小电脑。预览使用模拟输入框，输出到 `artifacts/prism`。小剧场中的气泡和印章只按时间表显示，不读编辑器内容。
+
 ## 打包和回退
 
 - **交付本地包**。先确定一个未使用的版本号，同步 `marketplace/plugins/longlong-meter/.codex-plugin/plugin.json`、`src/Program.cs` 里的程序集和 MCP 版本、`src/app.manifest`。程序集和清单使用四段版本号，末位为 0。保留插件 ID `longlong-meter@longlong-local`，给现有用户升级时不要引入第二个插件。
-- **核对素材**。公开构建默认含 26 张贴图和 20 张动作图集。原始生成稿不随仓库分发，使用现成图集就能构建。新增美术时先核对[来源与署名](../THIRD_PARTY_NOTICES.md)，同步帧索引、资源引用和打包检查。
+- **核对素材**。公开构建默认含 26 张贴图和 29 张动作图集。原始生成稿不随仓库分发，使用现成图集就能构建。新增美术时先核对[来源与署名](../THIRD_PARTY_NOTICES.md)，同步帧索引、资源引用和打包检查。
 - **交付前检查**。重新运行 `-Target All`、隔离安装和相关测试。运行下面的命令打包，核对 ZIP、校验文件和改动清单。`Package.ps1` 会写入当前版本对应的 ZIP，请保留上一份验证过的安装包。
 
 ```powershell

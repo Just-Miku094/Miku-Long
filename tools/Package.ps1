@@ -10,8 +10,8 @@ if($exe.VersionInfo.FileVersion -ne "$version.0"){throw 'Compile the matching ve
 Test-MeterWebView -Directory (Join-Path $base 'vendor\webview2')
 $files=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes($exe.FullName)).GetManifestResourceNames()
 $images=@($files | Where-Object {$_ -like '*.webp'})
-if($images.Count -ne 46 -or $images -contains 'gpt-angles.webp' -or $images -contains 'gpt.webp'){
-    throw 'Build the public source tree with 26 stickers and 20 action sheets, without private portraits.'
+if($images.Count -ne 55 -or $images -contains 'gpt-angles.webp' -or $images -contains 'gpt.webp'){
+    throw 'Build the public source tree with 26 stickers and 29 action sheets, without private portraits.'
 }
 $paths=@('Install.cmd','Install.ps1','Uninstall.ps1','Restore-Desktop.ps1','tools\DesktopShortcut.ps1','Bind-Desktop.cmd','Restore-Desktop.cmd','README.md','AGENTS.md','LICENSE','THIRD_PARTY_NOTICES.md','CC-BY-NC-SA-4.0.txt',
     'artifacts\bin\LonglongMeter.exe','artifacts\bin\LonglongMeter.exe.config','tools\Get-CodexExecutable.ps1','tools\Verify-WebView.ps1',
@@ -19,7 +19,7 @@ $paths=@('Install.cmd','Install.ps1','Uninstall.ps1','Restore-Desktop.ps1','tool
     'marketplace\plugins\longlong-meter\.mcp.json','marketplace\plugins\longlong-meter\assets\dragon.png','marketplace\plugins\longlong-meter\skills\token-meter\SKILL.md',
     'vendor\webview2\Microsoft.Web.WebView2.Core.dll','vendor\webview2\Microsoft.Web.WebView2.Wpf.dll','vendor\webview2\WebView2Loader.dll',
     'vendor\webview2\LICENSE.txt','vendor\webview2\NOTICE.txt','assets\gijinka\sources.json','assets\gijinka\CREDITS.md')
-foreach($asset in 'Friends.gif','Meter.png','Mama.jpg','Miku-Long.png','Download.png','Install.png','Customize.png','Agent-Guide.md','examples\threshold-95.patch'){$paths+="docs\$asset"}
+foreach($asset in 'Friends.gif','Idle.gif','Claude.gif','Meter.png','Mama.jpg','Miku-Long.png','Download.png','Install.png','Customize.png','Agent-Guide.md','examples\threshold-95.patch'){$paths+="docs\$asset"}
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
 $dir=Join-Path $base 'release'
 New-Item -ItemType Directory -Path $dir -Force | Out-Null

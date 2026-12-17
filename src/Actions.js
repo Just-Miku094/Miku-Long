@@ -8,7 +8,7 @@
     if(!bySheet.has(sheet))bySheet.set(sheet,[]);
     bySheet.get(sheet).push(k);
   }
-  function unpack(image,cell,step){
+  function unpack(image,cell,planted){
     if(!image)return null;
     const [,x,y,w,h,anchor,base,registration]=cell,side=232;
     const surface=new OffscreenCanvas(side,side),c=surface.getContext('2d');
@@ -16,9 +16,9 @@
     // tail. This avoids a lateral wobble when the silhouette changes width.
     // Landing crouches and wind-blown hair have different heights. Keep a
     // constant pixel scale so a crouch shortens the body instead of enlarging it.
-    const scale=Math.min(side/(registration|| (step?Math.max(h,base+3):h)),side/(2*Math.max(anchor,w-anchor)));
+    const scale=Math.min(side/(registration|| (planted?Math.max(h,base+3):h)),side/(2*Math.max(anchor,w-anchor)));
     c.imageSmoothingQuality='high';
-    c.drawImage(image,x,y,w,h,side*.5-anchor*scale,side-(step?base:h)*scale,w*scale,h*scale);
+    c.drawImage(image,x,y,w,h,side*.5-anchor*scale,side-(planted?base:h)*scale,w*scale,h*scale);
     return surface.transferToImageBitmap();
   }
   function prime(k){
@@ -27,12 +27,47 @@
     const loaded=decode(sheet,false).then(image=>{
       const batch=new Map();
       try{
-        for(const name of members)batch.set(name,unpack(image,frames[name],name.includes('-step')));
+        for(const name of members)batch.set(name,unpack(image,frames[name],/-(step|idle|rest|office)\d+$/.test(name)));
       }finally{image?.close()}
       return batch;
     });
     for(const name of members)cache.set(name,loaded.then(all=>all.get(name)).catch(()=>null));
   }
+  // Individual exposures in ms. A held expression, two strokes and a
+  // swallow need different timing. Never run a bite or page turn in reverse.
+  function clip(sheet,beats){
+    let until=0;
+    return beats.map(([i,ms,detail])=>({frame:sheet+i,until:until+=ms,detail}));
+  }
+  const pastimes=[
+    {
+      stretch:clip('idle',[[0,360],[1,460],[2,195],[3,790],[2,265],[1,320],[0,305]]),
+      starlight:clip('idle',[[4,330],[5,350],[6,440],[7,960,'shine'],[6,280],[5,225],[4,330]]),
+      flutter:clip('rest',[[0,260],[1,170],[2,140],[3,245],[2,155],[3,260],[2,170],[1,180],[0,260]]),
+      nod:clip('rest',[[4,330],[5,540],[6,490],[7,950,'drop'],[6,155],[5,130],[4,440]])
+    },
+    {
+      groom:clip('idle',[[0,275],[1,230],[2,205],[3,290],[2,235],[3,305],[2,240],[1,180],[0,330]]),
+      paint:clip('idle',[[4,520],[5,245],[6,170],[7,670,'paint'],[6,200],[5,240],[4,365]]),
+      curious:clip('rest',[[0,385],[1,130],[2,350],[3,780],[2,280],[1,125],[0,260]]),
+      peekaboo:clip('rest',[[4,240],[5,190],[6,575],[7,490],[6,330],[7,460],[5,225],[4,260]])
+    },
+    {
+      read:clip('idle',[[0,710],[1,335],[2,210],[3,845],[0,660]]),
+      tea:clip('idle',[[4,300],[5,300],[6,620,'steam'],[7,715],[5,485],[4,355]]),
+      hairpin:clip('rest',[[0,340],[1,285],[2,265],[3,660],[2,270],[1,205],[0,310]]),
+      cherish:clip('rest',[[4,320],[5,355],[6,370],[7,950],[6,290],[5,265],[4,365]]),
+      // A self-contained sight gag. The question and stamp are fixed cues.
+      office:clip('office',[[0,330],[1,310],[2,210],[3,150],[2,170],[3,160],[2,280],
+        [4,1140,'question'],[5,520,'angry'],[6,240,'slam'],[7,1120,'stamp'],[1,200],[0,270]])
+    },
+    {
+      snack:clip('idle',[[0,425],[1,315],[2,185],[3,780],[0,325],[1,220],[2,145],[3,795]]),
+      bubbles:clip('idle',[[4,355],[5,415],[6,415],[7,805],[5,460,'bubble'],[4,335,'bubble']]),
+      wag:clip('rest',[[0,270],[1,175],[2,240],[3,340],[2,210],[3,350],[2,230],[1,140],[0,295]]),
+      cheeks:clip('rest',[[4,335],[5,255],[6,435],[7,635],[6,235],[5,235],[4,350]])
+    }
+  ];
   const shoulder=[[.093,.562],[.142,.587],[.096,.57],[.143,.564]];
   function attach(d,active){
     if(d.pin)return;
@@ -163,5 +198,5 @@
       path('M21 24 Q24 28 27 24','#496080','#496080',1.6);
     }
   }
-  return {key,prime,attach,inAir,onGround,recovery,waitForHelp,exchange,gift};
+  return {key,prime,pastimes,attach,inAir,onGround,recovery,waitForHelp,exchange,gift};
 })

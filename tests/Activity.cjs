@@ -24,7 +24,7 @@ const assert=require('node:assert/strict')
     if(s.exchange&&!prev?.exchange)b.exchanges++
     for(const [i,m] of s.members.entries()){
       if(m.asleep&&!prev?.members[i]?.asleep)b.sleeps++
-      if(m.state==='home'&&['sit','peek','ponder','wave'].includes(m.pose)&&prev?.members[i]?.pose!==m.pose)b.hobbies++
+      if(m.state==='home'&&(m.pastime||['sit','peek','ponder','wave'].includes(m.pose))&&prev?.members[i]?.pose!==m.pose)b.hobbies++
       if(m.asleep&&m.action?.startsWith('social'))b.sleepingGifts++
     }
     b.last=s

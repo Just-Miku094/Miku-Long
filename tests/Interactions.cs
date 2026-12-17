@@ -31,7 +31,7 @@ namespace Longlong {
                 }
                 if(resource.StartsWith("anim-",StringComparison.Ordinal))sheets++;
             }
-            Assert(sheets>=20,"all embedded WebP resources pass through the desktop image loader");
+            Assert(sheets==29,"all embedded WebP resources pass through the desktop image loader");
             foreach(var item in new[]{"rare","normal","often","unknown"}){
                 var activity=Json.Parse(Json.Dump(PanelOptions.Safe(Json.Parse("{\"petFrequency\":\""+item+"\",\"petPace\":\"brisk\",\"petSocial\":false,\"petUnsteady\":false}"))));
                 Assert(activity.Str("petFrequency")==(item=="unknown"?"normal":item)&&activity.Value("petPace")==null&&

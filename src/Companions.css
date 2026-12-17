@@ -37,6 +37,70 @@
 .petFriend[data-lifted] {cursor:grabbing;z-index:12 !important}
 .petFriend[data-lifted][data-pin] {z-index:13 !important}
 .petSprite {transform-origin:50% 88%}
+.petAccent {position:absolute;bottom:0;left:0;width:100%;aspect-ratio:1;pointer-events:none}
+.petSprite[data-error]+.petAccent {display:none}
+.petSeal {display:none}
+[data-detail=stamp]>.petAccent>.petSeal {
+  display:block;position:absolute;left:37%;top:60%;translate:-50% -50%;rotate:-10deg;
+  border:.13em solid #d63138;border-radius:.24em;padding:.12em .09em .12em .36em;background:#fff7ed;
+  font:900 clamp(9px,calc(var(--pet-width)*.138),26px)/1.05 var(--font);color:#c02632;
+  white-space:nowrap;box-shadow:0 0 0 1px #ffe4d3,0 .12em .25em #68112544
+}
+.petFriend[data-pose=office] .petSignal,.petDemoLayer .petSignal {
+  border-color:#e4ad79;background:#fff6e8;color:#823f18;box-shadow:0 2px 5px #7a3c1925;font-weight:700
+}
+@media(prefers-reduced-motion:no-preference){
+  :host([data-pet-fx]) .petFriend[data-detail=stamp] .petSeal,.petDemoLayer[data-pet-fx][data-detail=stamp] .petSeal {
+    animation:petStamp .24s ease-out both
+  }
+  [data-detail=angry]>.petAccent::before {
+    left:66%;top:9%;width:15%;height:15%;background:#e53134;
+    mask:radial-gradient(circle at 0 0,transparent 0 34%,#000 36% 43%,transparent 45%) 0 0/52% 52% no-repeat,
+         radial-gradient(circle at 100% 0,transparent 0 34%,#000 36% 43%,transparent 45%) 100% 0/52% 52% no-repeat,
+         radial-gradient(circle at 0 100%,transparent 0 34%,#000 36% 43%,transparent 45%) 0 100%/52% 52% no-repeat,
+         radial-gradient(circle at 100% 100%,transparent 0 34%,#000 36% 43%,transparent 45%) 100% 100%/52% 52% no-repeat;
+    animation:petFume 510ms both
+  }
+  [data-detail=slam]>.petAccent::before {
+    width:31%;height:21%;left:35%;top:47%;background:#ffe362;
+    clip-path:polygon(0 25%,27% 45%,20% 0,50% 44%,70% 0,65% 40%,100% 14%,73% 62%,98% 80%,23% 87%);
+    animation:petImpact 235ms ease-out both
+  }
+  [data-detail]>.petAccent::before,[data-detail]>.petAccent::after {
+    content:"";position:absolute;opacity:0
+  }
+  :is([data-detail=shine],[data-detail=paint]) .petAccent::before,
+  :is([data-detail=shine],[data-detail=paint]) .petAccent::after {
+    width:10%;height:12%;left:24%;top:37%;background:radial-gradient(#fff 14%,#ffcf54 62%);
+    clip-path:polygon(50% 0,63% 35%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 35%);
+    animation:petSpark 570ms ease-out both
+  }
+  [data-detail=paint] .petAccent::before {left:13%;top:15%;background:#71ecff}
+  [data-detail=shine] .petAccent::after {left:42%;top:50%;animation-delay:255ms}
+  [data-detail=paint] .petAccent::after {left:6%;top:38%;animation-delay:95ms}
+  [data-detail=drop] .petAccent::before {
+    left:46.5%;top:53%;width:4.4%;height:6%;border-radius:52% 45% 50% 50% / 75% 70% 30% 25%;
+    background:radial-gradient(circle at 36% 70%,#ecfeff 12%,#89dcf6 47%,#73b7ec);animation:petDrop 920ms ease-in both
+  }
+  [data-detail=steam] .petAccent::before,[data-detail=steam] .petAccent::after {
+    left:46%;top:43%;height:9%;width:6%;border-left:1.4px solid white;border-radius:60%;
+    filter:drop-shadow(0 0 1px #ba8b6f88);animation:petSteam 530ms ease-out both
+  }
+  [data-detail=steam] .petAccent::after {left:51%;animation-delay:80ms}
+  [data-detail=bubble] .petAccent::before {
+    left:5%;top:30%;width:23%;height:23%;border-radius:50%;border:1px solid #92cefa;
+    box-shadow:inset 0 -2px 2px #9dfaffab,inset 1px 1px 2px #ffe2af,0 1px 2px #3262b339;
+    background:radial-gradient(ellipse at 34% 20%,#fff 5%,#efbaf498 14%,#b4d4fe40 51%,#8cddffa3);
+    animation:petBubble 770ms ease-out both
+  }
+}
+@keyframes petSpark {0%{transform:scale(.2) rotate(-30deg)}38%{opacity:1}100%{transform:translateY(-95%) rotate(35deg) scale(.7)}}
+@keyframes petStamp {0%{transform:scale(1.48);opacity:0}56%{transform:scale(.90);opacity:1}100%{transform:none}}
+@keyframes petFume {0%{opacity:0;transform:scale(.4)}32%,72%{opacity:1;transform:scale(1.22) rotate(9deg)}100%{opacity:.9;transform:scale(.9)}}
+@keyframes petImpact {0%{opacity:0;transform:scale(.6)}33%{opacity:1}100%{opacity:0;transform:scale(1.28)}}
+@keyframes petDrop {0%{transform:scale(.45);opacity:.35}65%{opacity:.98;transform:translateY(46%)}100%{opacity:0;transform:translateY(147%) scale(.7)}}
+@keyframes petSteam {0%{transform:scale(.5)}25%{opacity:.9}100%{transform:translate(90%,-135%) scale(1.25)}}
+@keyframes petBubble {0%{opacity:1}47%{transform:translate(-28%,-74%);opacity:.94}84%{opacity:.8}100%{transform:translate(6%,-142%) scale(1.1);opacity:0}}
 .petFriend[data-pin] .petSprite {transform-origin:var(--pin-x) var(--pin-y)}
 .petFriend:is([data-lifted],[data-falling],[data-walk]) {will-change:transform}
 .petFriend[data-lifted] .petSprite { filter:drop-shadow(0 4px 4px #10132840) }
@@ -113,6 +177,20 @@
 .petAngles button {border-radius:8px;padding:4px 12px;color:var(--soft);font-size:12px;line-height:1.3;font-weight:510}
 .petAngles button:hover {color:var(--ink)}
 .petAngles button[aria-pressed=true]{background:var(--white);color:var(--brand);font-weight:650}
+.petDemos {display:grid;grid-template-columns:repeat(var(--actions,4),minmax(0,1fr));gap:4px;margin:9px auto 7px;max-width:360px}
+.petDemos button {display:flex;justify-content:center;align-items:center;gap:4px;padding:6px 0;border-radius:9px;
+  font-size:12px;color:var(--soft);background:var(--glass);border:1px solid var(--hair);white-space:nowrap}
+.petDemos button::before {content:"";width:6px;height:8px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%);opacity:.76}
+.petDemos button:is(:hover,[aria-pressed=true]) {border-color:var(--chip-stroke);color:var(--brand)}
+.petDemos button[aria-pressed=true] {background:var(--rail);font-weight:650}
+.petPaper[data-preview] {position:relative;container-type:size;background:radial-gradient(ellipse at 50% 42%,var(--glass),var(--rail))}
+.petDemoLayer {display:none}
+.petPaper[data-preview] .petDemoLayer {display:block;position:absolute;--pet-width:min(100cqw,88cqh);
+  width:var(--pet-width);aspect-ratio:1;pointer-events:none;left:50%;top:50%;translate:-50% -50%}
+.petDemoLayer .petSignal {right:5%;top:6%;font-size:clamp(13px,calc(var(--pet-width)*.086),21px);padding:.32em .54em}
+@media(max-width:365px){.petDemos button::before{display:none}}
+.petPaper[data-preview] canvas {max-height:88%;filter:drop-shadow(0 5px 5px #24204021)}
+.petPaper[data-preview] .note {color:var(--soft)}
 .petPrefs {padding-block:4px 6px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
 .petPrefs :is(.petSize,.petIdle,.petFrequency,.petDrop,.petHelp) {grid-column:1/-1}
 .petPrefs:has(.petIdle button:last-child[aria-pressed=true]) .petFrequency {display:none}
@@ -169,10 +247,16 @@
   :host([data-breathe]) .petFriend[data-pose=sleep] .petSprite {
     transform-origin:50% 100%;animation:petBreathe 3.7s ease-in-out infinite;
   }
-  .petFriend[data-pet=claude] .petSprite {animation-delay:-1s}
-  .petFriend[data-pet=gemini] .petSprite {animation-delay:-2s}
-  .petFriend[data-pet=deepseek] .petSprite {animation-delay:-3s}
+  :host([data-breathe]) .petFriend[data-relaxed]:not([data-pin],[data-falling],[data-lifted],[data-walk]) .petSprite {
+    transform-origin:50% 100%;animation:petRest var(--breath,4.2s) ease-in-out infinite;
+    animation-delay:var(--breath-phase,0s)
+  }
+  .petFriend[data-pet=claude] {--breath:4.6s;--breath-phase:-1.1s}
+  .petFriend[data-pet=gemini] {--breath:3.35s;--breath-phase:-2.1s}
+  .petFriend[data-pet=deepseek] {--breath:3.9s;--breath-phase:-3.3s}
+  :host([data-breathe]) .petFriend[data-pose=sleep] .petSprite {animation-delay:var(--breath-phase,0s)}
 }
+@keyframes petRest {0%,88%,100%{transform:none}41%{transform:scale(.998,1.014)}}
 @keyframes petBreathe {0%,100%{transform:scale(1)}47%{transform:scale(1.005,1.022)}}
 .petFriend:not([data-lifted]):hover {z-index:9!important}
 /* Use a stable back layer for the whole trip, including the return. This

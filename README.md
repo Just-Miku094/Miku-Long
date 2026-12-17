@@ -75,7 +75,7 @@ Miku-Long 从反重力（Antigravity）的 [**Obsidian Prism**](https://github.c
 
 适用于 Windows 10/11 x64 桌面端。需要能管理本机插件的 Codex CLI、.NET Framework 4.8 和 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。桌面绑定针对 Windows 商店版 Codex。无需管理员权限或 API Key。
 
-1. 从 [Releases](https://github.com/Just-Miku094/Miku-Long/releases/latest) 下载 `Miku-Long-2.11.0.zip` 和同名的 `.sha256` 文件。程序未签名，请用 `Get-FileHash` 对照校验值，完整解压并检查脚本。
+1. 从 [Releases](https://github.com/Just-Miku094/Miku-Long/releases/latest) 下载所选版本的 `Miku-Long-版本号.zip` 和同名的 `.sha256` 文件。程序未签名，请用 `Get-FileHash` 对照校验值，完整解压并检查脚本。
 2. 按下表选择一个入口。若系统限制运行下载的脚本，请遵循本机安全策略，或从核实过的源码构建。
 3. 如果 Codex 已用普通模式打开，等任务完成、保存草稿，从菜单或托盘**完全退出一次**，再点绑定过的桌面图标。直接重复点击只会回到旧窗口，无法给已运行的进程补上启动参数。
 
@@ -113,6 +113,23 @@ Miku-Long 从反重力（Antigravity）的 [**Obsidian Prism**](https://github.c
 
 右键任意伙伴可以选出场成员、大小、活动频率、贴图、互动图鉴和动作画册。双击换表情。她们各自决定什么时候散步、打盹和互送礼物。
 
+**她们在等你时都做些什么？** 2.12.0 新增 17 段闲时动作。龙娘会伸懒腰、捧星星，困得站着打盹。哈吉咪会洗脸、画彩虹，还会偷偷从指缝里看你。Claude 爱喝茶、翻书、整理发饰。大肥鱼会扒两口饭，再吹个泡泡。
+
+<details>
+<summary>看看四位的闲时动作，还有 Claude 的小电脑彩蛋</summary>
+
+![龙娘、哈吉咪、Claude 和大肥鱼的 16 段日常动作合集](docs/Idle.gif)
+
+Claude 一脸认真地敲着键盘。咦，「中文？」一拍键盘，啪，盖章！
+
+![Claude 的小电脑动画，头顶出现「中文？」后气鼓鼓地敲下「封号！」](docs/Claude.gif)
+
+这是预先编排的桌宠小剧场。空输入框里也会演，台词与输入内容无关，不涉及任何账号操作。
+
+</details>
+
+- **点播动作**时右键伙伴，进「动作画册」或「角色立绘」，选角色后点击带播放图标的按钮。再点一次可以重播。Claude 的第五项是「小电脑」。
+- **让她们留在原地**可以把「闲时」设成「原地」，保留「表情回应」。选「静止」会暂停自动活动。「活动频率」只调间隔。系统开启减少动态效果时，点播会显示单帧。
 - 抓住拖到对话区，停稳松手就会落下来。移动时松手可以抛出去。一个人落到另一位头上时才会触发接应。
 - 四层叠满后点彩虹可以推倒。也可以打开「偶尔倒塔」，等她们自己没站稳。
 - GPT 龙起身后拍裙摆，Claude 擦擦眼泪自己站起来。哈吉咪趴着哭时，点一下就能扶她起来。大肥鱼很难撞倒，重重落地时倒能把其他三位震起来。
@@ -149,7 +166,7 @@ Codex 初始化本插件的 MCP 服务时会自动启动一个本机界面进程
 | 项目 | 位置 |
 | --- | --- |
 | 默认根目录 | `%USERPROFILE%\.codex`，设置了 `CODEX_HOME` 时使用该目录 |
-| 已安装程序 | `plugins\cache\longlong-local\longlong-meter\2.11.0` |
+| 已安装程序 | `plugins\cache\longlong-local\longlong-meter\2.12.0` |
 | 插件来源及外观、站位和图鉴记录 | `plugins\marketplaces\longlong-local` |
 | 本地 WebView2 运行缓存 | `%LOCALAPPDATA%\LonglongMeter\WebView` |
 
@@ -178,6 +195,6 @@ $root = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex'
 
 ## 署名和许可
 
-代码和原创文档文字采用 [MIT](LICENSE)。**含角色的安装包仅用于非商业分享。** 26 张 CrossPet 贴图、148 帧改编动作和相关演示图按 [CC BY-NC-SA 4.0](CC-BY-NC-SA-4.0.txt) 署名、非商业使用、相同方式共享。白龙头像及第三方组件另列。感谢 CrossPet（lokicorvus）、ZipZipPipe、上善无形和社区设定作者。移植参考的 [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 使用 GPL-3.0 许可。
+代码和原创文档文字采用 [MIT](LICENSE)。**含角色的安装包仅用于非商业分享。** 26 张 CrossPet 贴图、220 帧改编动作和相关演示图按 [CC BY-NC-SA 4.0](CC-BY-NC-SA-4.0.txt) 署名、非商业使用、相同方式共享。白龙头像及第三方组件另列。感谢 CrossPet（lokicorvus）、ZipZipPipe、上善无形和社区设定作者。移植参考的 [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 使用 GPL-3.0 许可。
 
 请阅读[完整第三方声明](THIRD_PARTY_NOTICES.md)和[美术来源](assets/gijinka/CREDITS.md)。本项目为独立同人作品，与各品牌及原作者没有官方隶属或背书关系。

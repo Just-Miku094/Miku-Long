@@ -39,6 +39,7 @@
   // or how fast a friend gets back on her feet.
   const interval=ms=>Math.round(ms*(prefs().petFrequency==='rare'?2.6:prefs().petFrequency==='often' ? .51 : 1));
   let frequency=opt.petFrequency,nextIdle=Date.now()+interval(3510),idleCursor=-1,roam=null,flightFrame=0,lastFrame=0;
+  let nextSolo=0;
   let nextVisit=Date.now()+interval(15200+Math.random()*5100),lastSender=-1,social=null;
   let wobble=null,unstableAt=0;
   let flights=[],airborne=false,pinned=null,pane=null;
@@ -104,6 +105,17 @@
   const canvas=(parent,cls='',w=160,h=w)=>{
     const a=el('canvas',cls,parent);a.width=w;a.height=h;a.setAttribute('aria-hidden','true');return a;
   };
+  function addAccent(parent){
+    const accent=attr(el('i','petAccent',parent),{'aria-hidden':true});
+    el('b','petSeal',accent,'封号！');
+  }
+  function setDetail(parent,detail,signals){
+    // The short dialogue is scripted. Its timing depends only on the cel.
+    const stamp=detail==='stamp'&&signals;
+    if(stamp||(effects()&&detail&&detail!=='stamp'))parent.dataset.detail=detail;
+    else if(parent.dataset.detail)delete parent.dataset.detail;
+    return signals&&detail==='question'?'中文？':'';
+  }
   const toy=button(group,'petPiece','摆件',()=>{
     discover(10);const lead=heroes.find(h=>chosen(h.id));
     react(lead,'happy',1200);hop(toy,7);burst(lead);
@@ -120,11 +132,13 @@
     btn.style.setProperty('--pet-color',colors[id]);
     el('i','petShadow',btn);
     const figure=canvas(btn,'petSprite',232);
+    addAccent(btn);
     const signal=attr(el('span','petSignal',btn),{'aria-hidden':true});
     const finger=el('span','petHint',btn,names[id]);
     return {id,btn,figure,signal,finger,x:0,y:0,homeX:0,homeY:0,rotation:0,root:id,depth:0,
             react:0,prevClick:0,flight:null,impact:null,recovery:null,hover:false,label:btn.getAttribute('aria-label'),
-            asleep:false,napAt:0,wakeAt:0,habitAt:0,habit:null,habitIndex:0,habitEnd:0};
+            asleep:false,napAt:0,wakeAt:0,habitAt:0,habit:null,repertoire:[],lastHabit:null,
+            habitWindow:Math.max(...Object.values(art.pastimes[id]).map(c=>c.at(-1).until))+150};
   });
   const present=canvas(rail,'petPresent',96);
   const crown=button(rail,'petCrown','推倒彩虹塔',()=>startTopple(false),'');
@@ -141,18 +155,28 @@
   el('span','petNext',gateway,'›');
   const nav=attr(el('div','petNav',stage),{role:'group','aria-label':'桌宠设置分类'});
   const tabs=[],pages=[];
+  let pictureToken=0,previewTimer=0;
+  function cancelPreview(){
+    ++pictureToken;clearTimeout(previewTimer);previewTimer=0;
+  }
   for(const [i,name] of ['伙伴','贴图','布置','互动图鉴',fullArt?'角色立绘':'动作画册'].entries()){
     tabs.push(button(nav,'',name,()=>{tab(i);schedule()},name));
     pages.push(el('div','petPane',stage));
   }
   function tab(i){
+    if(section===4)cancelPreview();
     section=i;
     for(let j=0;j<pages.length;j++){
       pages[j].hidden=i!==j;
       tabs[j].setAttribute('aria-pressed',String(j===i));
     }
     if(i===1)renderChoices();
-    if(i===4)renderStill();
+    if(i===4){
+      // Enter on a still. Preview buttons are specific to the character,
+      // and only an explicit click should replay a scene.
+      if(angle>=viewNames.length)angle=0;
+      renderStill();
+    }
     if(stage.parentNode)stage.parentNode.scrollTop=0;
   }
   tab(0);
@@ -276,31 +300,88 @@
   const paper=el('div','petPaper',gallery);
   const illustration=attr(canvas(paper,'',600,860),{role:'img'});
   illustration.removeAttribute('aria-hidden');
+  const previewOverlay=el('div','petDemoLayer',paper);
+  addAccent(previewOverlay);
+  const previewLine=el('span','petSignal',previewOverlay);
   const artMessage=el('span','note',paper,'载入中');
   const viewpoints=attr(el('div','petAngles',gallery),{role:'group','aria-label':fullArt?'查看角色立绘与三视图':'查看角色动作'});
   const viewNames=fullArt?['立绘','正面','侧面','背面']:['挥手','递礼','接礼','道谢'];
   const angles=viewNames.map((label,i)=>button(viewpoints,'',label,()=>{
     angle=i;if(i>1)discover(i===2?14:15);renderStill();
   },label));
+  const titles={
+    stretch:'伸懒腰',starlight:'捧星星',flutter:'扇翅膀',nod:'打瞌睡',
+    groom:'洗脸',paint:'画彩虹',curious:'追尾巴',peekaboo:'躲猫猫',
+    read:'翻书',tea:'喝茶',hairpin:'理发饰',cherish:'抱书',office:'小电脑',
+    snack:'吃饭',bubbles:'吹泡泡',wag:'摆尾巴',cheeks:'捧脸'
+  };
+  const demos=attr(el('div','petDemos',gallery),{role:'group','aria-label':'预览闲时动作'});
+  const maxClips=Math.max(...art.pastimes.map(clips=>Object.keys(clips).length));
+  const previews=Array.from({length:maxClips},(_,n)=>button(demos,'','预览',()=>{angle=n+4;renderStill()}));
   const caption=el('p','note petCredit',gallery);
   const credit=el('p','note petCredit',gallery);
   const rights=el('p','note petCredit',gallery);
   const cuts=[[0,222,392,600],[0,228,379,600],[0,226,378,600],[0,212,389,600]];
-  let pictureToken=0;
+  async function previewClip(i,name,token){
+    const clip=art.pastimes[i][name];
+    const sprites=await Promise.all(clip.map(beat=>{
+      const key=art.key(i,beat.frame);
+      art.prime(key);
+      return bitmaps.get(key);
+    }));
+    if(disposed||token!==pictureToken)return;
+    if(sprites.some(b=>!b))throw Error('missing idle pose');
+    const ctx=illustration.getContext('2d');
+    illustration.width=sprites[0].width;illustration.height=sprites[0].height;
+    illustration.dataset.loaded=i+'-'+name;
+    artMessage.hidden=true;illustration.hidden=false;
+    const start=performance.now();
+    function paint(){
+      previewTimer=0;
+      if(disposed||!isOpen()||document.hidden||token!==pictureToken)return;
+      const elapsed=performance.now()-start;
+      const n=reduced.matches?clip.findIndex(b=>name==='office'?b.detail==='stamp':/[37]$/.test(b.frame)):
+        clip.findIndex(b=>b.until>elapsed);
+      if(n<0)return;
+      ctx.clearRect(0,0,illustration.width,illustration.height);
+      ctx.drawImage(sprites[n],0,0);
+      illustration.dataset.frame=clip[n].frame;
+      previewLine.textContent=setDetail(previewOverlay,clip[n].detail,true);
+      if(!reduced.matches&&n<clip.length-1)previewTimer=setTimeout(paint,Math.ceil(clip[n].until-elapsed));
+    }
+    paint();schedule();
+  }
   async function renderStill(){
-    const token=++pictureToken,i=selected,j=angle;
+    cancelPreview();
+    const token=pictureToken,i=selected,j=angle;
+    delete illustration.dataset.frame;
+    previewLine.textContent=setDetail(previewOverlay,null,false);
     pickGallery();
     angles.forEach((b,n)=>b.setAttribute('aria-pressed',String(j===n)));
+    const routines=Object.keys(art.pastimes[i]);
+    demos.style.setProperty('--actions',routines.length);
+    previews.forEach((b,n)=>{
+      b.hidden=n>=routines.length;
+      if(b.hidden)return;
+      b.textContent=titles[routines[n]];
+      attr(b,{title:'预览'+b.textContent,'aria-label':'预览'+b.textContent,'aria-pressed':j===n+4});
+    });
+    paper.toggleAttribute('data-preview',j>=4);
     caption.textContent=names[i]+'  ·  '+['白发龙娘','蓝紫猫耳','橙花发饰','蓝发鲸鱼娘'][i];
     credit.textContent=(i===3?'上善无形原作，ZipZipPipe 改编':'ZipZipPipe')+'  ·  Gender Swap AI';
     rights.textContent=j?'三视图由 Gender Swap AI 提供，供非商业参考':i===3?'CC BY-NC-SA 4.0  ·  原图未修改':'非商业参考  ·  保留作者署名';
-    illustration.setAttribute('aria-label',names[i]+' '+viewNames[j]);
+    illustration.setAttribute('aria-label',names[i]+' '+(viewNames[j]||titles[routines[j-4]]));
     artMessage.hidden=false;artMessage.textContent='载入中';illustration.hidden=true;
     let bmp;
     try{
-      if(!fullArt){
+      if(!fullArt||j>=4){
         credit.textContent='贴图原作 CrossPet · 动作改编 Miku-Long';
         rights.textContent='CC BY-NC-SA 4.0 · 署名 · 非商业 · 相同方式共享';
+        if(j>=4){
+          caption.textContent=names[i]+'  ·  '+titles[routines[j-4]]+(reduced.matches?'  ·  静态预览':'  ·  再点一次重播');
+          await previewClip(i,routines[j-4],token);
+          return;
+        }
         const frame=art.key(i,['social3','social2','social6','social7'][j]);
         art.prime(frame);
         const sprite=await bitmaps.get(frame);
@@ -1505,17 +1586,20 @@
     const carried=pose==='lift'||pose==='fall';
     const picture=pose==='sleep'&&!heroes.some(p=>chosen(p.id)&&p.root===h.root&&p.depth>h.depth)?'nap':
       pose==='sit'?'sit':pose==='walk'&&h.step!=null?'step'+h.step:null;
-    const action=changing&&(h.socialFrame||h.recovery?.frame||((h.flight||h.impact)&&h.action));
+    const pastime=changing&&h.habit&&pose===h.habit.pose?h.habit.beat:null;
+    const action=changing&&(h.socialFrame||h.recovery?.frame||((h.flight||h.impact)&&h.action)||pastime?.frame);
     const key=action?art.key(h.id,action):carried&&h.grabLook?h.grabLook:changing&&picture?art.key(h.id,picture):
       switchPose?catalog[h.id].options[variant][0]:normal;
     const reverse=(pose==='walk'&&h.facing>0)||(h.socialFrame&&h.socialFace<0);
     h.figure.style.scale=changing&&reverse?'-1 1':'';
     sticker(h.figure,key);
-    const msg=answers[pose]?.[h.id]||({pat:'♥',changed:'✓',sleep:'Zᶻ',typing:'⌨',work:'•••',happy:'✦',
+    const line=setDetail(h.btn,pastime?.detail,prefs().petSignals);
+    h.btn.toggleAttribute('data-relaxed',changing&&canRoam()&&(pose==='idle'||pose==='work')&&!visiting(h)&&!h.flight&&!h.impact&&!drag?.moving.includes(h));
+    const msg=line||answers[pose]?.[h.id]||({pat:'♥',changed:'✓',sleep:'Zᶻ',typing:'⌨',work:'•••',happy:'✦',
           landed:'♪',dizzy:'★',wave:'♫',ponder:'…',peek:'♡',sob:'呜…',reach:'扶扶',thanks:'谢谢',reassured:'好啦',
           helped:'♥',brave:'没事',unfazed:'嗯？'})[pose];
     const visible=!!msg&&(prefs().petSignals||pose==='pat'||pose==='changed');
-    if(h.btn.dataset.pose!==pose){
+    if(h.btn.dataset.pose!==pose||h.signal.textContent!==(msg||'')){
       h.btn.dataset.pose=pose;
       if(visible&&effects()&&!isOpen()&&!document.hidden){
         h.signal.getAnimations().forEach(a=>a.cancel());
@@ -1536,17 +1620,40 @@
   // Every actor owns a sleep and a hobby clock. An input event, task change,
   // panel dismissal or pat must never wake all four together.
   const rhythms=[
-    {awake:57,nap:44,delay:17,hobbies:['sit','ponder','peek']},
-    {awake:114,nap:28,delay:13,hobbies:['sit','peek','wave']},
-    {awake:142,nap:39,delay:20,hobbies:['sit','ponder','sit']},
-    {awake:80,nap:36,delay:16,hobbies:['sit','wave','peek']}
+    {awake:57,nap:44,first:5.7,delay:6.8},
+    {awake:114,nap:28,first:1.4,delay:5.4},
+    {awake:142,nap:39,first:7.8,delay:8.1},
+    {awake:80,nap:36,first:3.9,delay:6.1}
   ];
+  function nextHabit(h,now,first=false){
+    const tempo=rhythms[h.id];
+    // Leave the first walker free to set out at her usual pace.
+    const initial=h.id===focusId?Math.max(5,tempo.first):tempo.first;
+    return now+interval(1000*(first?initial+Math.random()*.85:tempo.delay+Math.random()*4.6));
+  }
+  function startHabit(h,now){
+    // Draw without replacement for each actor. A new round never starts
+    // with the routine that just ended, even after a long nap.
+    const clips=art.pastimes[h.id];
+    if(!h.repertoire.length){
+      h.repertoire=Object.keys(clips).filter(name=>clips[name].every(b=>api.frames[art.key(h.id,b.frame)]));
+    }
+    if(!h.repertoire.length){h.habitAt=Infinity;return}
+    const choices=h.repertoire.filter(name=>name!==h.lastHabit);
+    const pose=choices[Math.floor(Math.random()*choices.length)]||h.repertoire[0];
+    h.repertoire.splice(h.repertoire.indexOf(pose),1);
+    h.lastHabit=pose;
+    const clip=clips[pose],end=now+clip.at(-1).until;
+    h.habit={pose,start:now,end,clip};
+    h.habitAt=nextHabit(h,end);
+    nextSolo=now+Math.max(1050,interval(1350+Math.random()*380));
+  }
   function resetRhythm(h,now){
     const tempo=rhythms[h.id];
     const alone=(prefs().petMask&(prefs().petMask-1))===0;
     h.asleep=false;h.habit=null;
+    h.habitAt=nextHabit(h,now,!h.napAt);
     h.napAt=now+1000*((alone?83:tempo.awake)+Math.random()*6);
-    h.habitAt=now+interval(1000*(tempo.delay+Math.random()*6));
   }
   function wake(h){
     const now=Date.now();
@@ -1562,6 +1669,10 @@
     }
     let sleeping=cast.filter(h=>h.asleep).length;
     const limit=Math.max(1,Math.floor(cast.length/2));
+    // A pair with one member busy cannot exchange a gift. Reserve the
+    // short lead-in to a visit instead of repeatedly missing one another.
+    const reserve=!social&&!typing&&prefs().petSocial&&effects()&&
+      cast.filter(h=>!h.asleep&&!h.hover&&!visiting(h)).length===2;
     let next=Infinity;
     for(const h of cast){
       const tempo=rhythms[h.id];
@@ -1569,12 +1680,12 @@
       if(h.asleep){
         if(now<h.wakeAt){next=Math.min(next,h.wakeAt);continue}
         --sleeping;resetRhythm(h,now);
-        if(canRoam()){h.habit='sit';h.habitEnd=now+2100+Math.random()*870}
+        if(!cast.some(o=>o.root===h.root&&o.depth>h.depth))h.habit={pose:'sit',end:now+2100+Math.random()*870};
       }
       const busy=h.flight||h.impact||h.glide||h.ripple||h.recovery||h.socialFrame||wobble||drag?.moving.includes(h)||
-        visiting(h)||h.react>now||h.hover||(working&&h.id===focusId)||(typing&&h.id===writerId);
+        visiting(h)||h.react>now||(typing&&h.id===writerId);
       if(now>=h.napAt){
-        if(busy||sleeping>=limit){
+        if(busy||h.hover||(working&&h.id===focusId)||sleeping>=limit){
           h.napAt=now+2800+Math.random()*2200;
         }else{
           sleeping++;h.habit=null;h.asleep=true;
@@ -1583,17 +1694,22 @@
         }
       }
       next=Math.min(next,h.napAt);
-      if(h.habit&&(busy||now>=h.habitEnd||!canRoam()))h.habit=null;
-      if(!canRoam())continue;
-      if(now>=h.habitAt){
-        if(!busy&&!drag&&!flights.length&&!typing&&h.napAt>now+4500){
-          const hobby=tempo.hobbies[h.habitIndex++%tempo.hobbies.length];
-          h.habit=hobby==='sit'&&heroes.some(o=>chosen(o.id)&&o.root===h.root&&o.depth>h.depth)?'ponder':hobby;
-          h.habitEnd=now+(h.habit==='sit'?3100:1570)+Math.random()*1100;
-          h.habitAt=now+interval(1000*(tempo.delay+Math.random()*8));
-        }else h.habitAt=now+2400+Math.random()*1700;
+      if(h.habit&&(busy||now>=h.habit.end||!poses()))h.habit=null;
+      if(!poses())continue;
+      if(!h.habit&&now>=h.habitAt){
+        if(busy||h.hover||drag||flights.length||h.napAt<=now+h.habitWindow||cast.filter(o=>o.habit?.clip).length>=2){
+          h.habitAt=now+960+Math.random()*920;
+        }else if(reserve&&nextVisit-now<h.habitWindow)h.habitAt=Math.max(now,nextVisit)+260+Math.random()*550;
+        else if(now<nextSolo)h.habitAt=nextSolo+Math.random()*550;
+        else startHabit(h,now);
       }
-      next=Math.min(next,h.habitAt,h.habit?h.habitEnd:Infinity);
+      if(h.habit?.clip){
+        // Sample wall time at the next cel boundary. No continuous paint
+        // loop and no replay of missed frames when the client was busy.
+        const beat=h.habit.clip.find(b=>b.until>now-h.habit.start);
+        h.habit.beat=beat;
+        next=Math.min(next,h.habit.start+beat.until);
+      }else next=Math.min(next,h.habit?h.habit.end:h.habitAt);
     }
     return next;
   }
@@ -1630,7 +1746,7 @@
       const pose=held?'lift':flight&&!flight.contact?'fall':
         flight?.contact&&!flight.quiet?'bounce':h.recovery?h.recovery.pose:h.socialFrame?'exchange':reacting?h.mood:h.asleep?'sleep':
         visiting(h)?h.idlePose:typing&&h.id===writerId?'typing':
-        h.habit||(working&&h.id===focusId?'work':'idle');
+        h.habit?.pose||(working&&h.id===focusId?'work':'idle');
       display(h,pose);
       if(reacting)next=Math.min(next,h.react);
     }
@@ -1656,7 +1772,7 @@
     }
   },true);
   listen(document,'visibilitychange',()=>{
-    if(document.hidden){release();stopMotion();clearTimer();cancelEffects()}
+    if(document.hidden){cancelPreview();release();stopMotion();clearTimer();cancelEffects()}
     else {schedule();wake()}
   });
   listen(reduced,'change',()=>{lastLayout='';release();stopMotion();cancelEffects();schedule();refreshControls();wake()});
@@ -1709,7 +1825,7 @@
       if(!h.btn.hasAttribute('data-await-help'))h.finger.textContent=names[i]+' · '+label;
     }
     if(section===1)renderChoices();
-    help.textContent=p.pets?'双击换贴图，停稳松手叠起来，点彩虹就能推倒。哈吉咪趴着哭时，轻点扶她起来。活动频率影响散步、小动作和送礼的间隔。':'打开开关恢复阵容，或点头像让一位伙伴单独出场。';
+    help.textContent=p.pets?'双击换贴图，停稳松手叠起来，点彩虹就能推倒。哈吉咪趴着哭时，轻点扶她起来。「原地」保留小动作，「静止」暂停闲时活动。去「'+tabs[4].textContent+'」可以点播。':'打开开关恢复阵容，或点头像让一位伙伴单独出场。';
     modeNote.hidden=effects();
     modeNote.textContent=reduced.matches?'系统已开启减少动态效果，松手直接归位，暂停闲时活动。':'互动特效已关，侧撞、震动、送礼、自动倒塔和粒子特效已暂停。';
     ornaments.forEach(({cell},i)=>cell.setAttribute('aria-pressed',String(i===p.petToy)));
@@ -1717,6 +1833,8 @@
     toy.title=icons[p.petToy];toy.setAttribute('aria-label',icons[p.petToy]);
     if(p.petToy)pixelArt(trinket,p.petToy,night());
     shelf.toggleAttribute('data-breathe',canRoam()&&poses());
+    shelf.toggleAttribute('data-pet-fx',effects());
+    previewOverlay.toggleAttribute('data-pet-fx',effects());
     if(!effects())cancelEffects();
     drawBook();
   }
@@ -1727,7 +1845,8 @@
       const now=Date.now();
       nextIdle=now+interval(3510);
       nextVisit=now+interval(15200+Math.random()*5100);
-      for(const h of heroes)if(h.napAt&&!h.asleep)h.habitAt=now+interval(1000*(rhythms[h.id].delay+Math.random()*6));
+      nextSolo=0;
+      for(const h of heroes)if(h.napAt&&!h.asleep)h.habitAt=nextHabit(h,h.habit?.end||now);
     }
     if(controls!==lastControls){lastControls=controls;refreshControls()}
     onTask(data);
@@ -1738,6 +1857,7 @@
     theme,layout,check,refresh,detach,supply,
     preserve:()=>({petJournal:prefs().petJournal}),
     panel(open,settings){
+      cancelPreview();
       if(open){
         release();stopMotion();clearTimer();cancelEffects();
         for(const h of heroes){h.react=0;display(h,'idle')}
@@ -1746,7 +1866,7 @@
       else wake();
     },
     dispose(){
-      disposed=true;detach();
+      disposed=true;cancelPreview();detach();
       for(const entry of waiters.values())entry.finish(null);
       for(const pending of bitmaps.values())pending.then(bmp=>bmp?.close());
       waiters.clear();bitmaps.clear();
@@ -1756,6 +1876,7 @@
       const members=mounted?heroes.filter(h=>chosen(h.id)).map(h=>{
         const {x,y,width,height}=h.btn.getBoundingClientRect();
         return {key:avatars[h.id],pose:h.btn.dataset.pose,sticker:look(h.id)[0],asleep:h.asleep,
+          pastime:h.habit?.beat?.frame||null,
           ripple:h.ripple?.offset||0,action:h.socialFrame||h.action||null,tumble:h.recovery?.solid?null:h.recovery?.frame||null,
           recovery:h.recovery?.pose||null,waiting:h.btn.hasAttribute('data-await-help'),
           helped:h.recovery?.assistAt!=null,crossing:h.crossing||null,
