@@ -58,7 +58,7 @@
       if(m.images){pictures(m.images);return}
       if(m.scene){set(m.scene);mode?.(!!m.scene.attached,!!m.scene.fallback);schedule()}
       if(m.typed)rim.dispatchEvent(new Event('input',{bubbles:true}));
-      const s=tick(m.usage||null,m.command,m.saved);
+      const s=tick(m.usage||null,m.command,m.saved,m.overview,m.journal);
       if(m.inspect&&s?.companions){
         const c=s.companions;
         channel.postMessage({report:{count:c.count,loaded:c.members.filter(h=>h.ready).length,

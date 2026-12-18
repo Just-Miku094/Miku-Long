@@ -20,6 +20,7 @@ $paths=@('Install.cmd','Install.ps1','Uninstall.ps1','Restore-Desktop.ps1','tool
     'vendor\webview2\Microsoft.Web.WebView2.Core.dll','vendor\webview2\Microsoft.Web.WebView2.Wpf.dll','vendor\webview2\WebView2Loader.dll',
     'vendor\webview2\LICENSE.txt','vendor\webview2\NOTICE.txt','assets\gijinka\sources.json','assets\gijinka\CREDITS.md')
 foreach($asset in 'Friends.gif','Idle.gif','Claude.gif','Meter.png','Mama.jpg','Miku-Long.png','Download.png','Install.png','Customize.png','Agent-Guide.md','examples\threshold-95.patch'){$paths+="docs\$asset"}
+$paths+='docs\Center.png','docs\PetGuide.png','docs\Overview.png','docs\Vial.gif','docs\Models.png','docs\Diary.png','docs\Writer.png','docs\Postcard.png','docs\GlassLight.png','docs\GlassDark.png','assets\journal\lines.json'
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
 $dir=Join-Path $base 'release'
 New-Item -ItemType Directory -Path $dir -Force | Out-Null

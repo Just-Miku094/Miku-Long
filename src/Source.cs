@@ -23,6 +23,12 @@ namespace Longlong {
         [DllImport("winsqlite3.dll",CallingConvention=CallingConvention.Cdecl)]
         static extern int sqlite3_close(IntPtr db);
         public static string Query(string path,string sql) {
+            return Read(path,sql,null);
+        }
+        internal static void Each(string path,string sql,Action<string> accept) {
+            Read(path,sql,accept);
+        }
+        static string Read(string path,string sql,Action<string> accept) {
             if(!File.Exists(path)) return null;
             IntPtr db=IntPtr.Zero,st=IntPtr.Zero;
             try {
@@ -30,11 +36,14 @@ namespace Longlong {
                 if(rc!=0) throw new IOException("无法读取 Codex 索引");
                 sqlite3_busy_timeout(db,80);
                 if(sqlite3_prepare16_v2(db,sql,-1,out st,IntPtr.Zero)!=0) throw new IOException("Codex 索引结构有变化");
-                rc=sqlite3_step(st);
-                if(rc==101) return null;
-                if(rc!=100) throw new IOException("Codex 索引正在更新");
-                IntPtr p=sqlite3_column_text16(st,0);
-                return p==IntPtr.Zero ? null : Marshal.PtrToStringUni(p);
+                while((rc=sqlite3_step(st))==100){
+                    IntPtr p=sqlite3_column_text16(st,0);
+                    string value=p==IntPtr.Zero ? null : Marshal.PtrToStringUni(p);
+                    if(accept==null)return value;
+                    if(value!=null)accept(value);
+                }
+                if(rc!=101)throw new IOException("Codex 索引正在更新");
+                return null;
             } finally {
                 if(st!=IntPtr.Zero) sqlite3_finalize(st);
                 if(db!=IntPtr.Zero) sqlite3_close(db);
@@ -80,7 +89,7 @@ namespace Longlong {
         internal static string ValidateId(string s) {
             Guid id; return Guid.TryParseExact(s,"D",out id) ? id.ToString("D") : null;
         }
-        string GetState() {
+        internal string GetState() {
             if(File.Exists(stateFile)) return stateFile;
             int newest=0;
             if(!Directory.Exists(root)) return null;

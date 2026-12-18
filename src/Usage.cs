@@ -55,7 +55,33 @@ namespace Longlong {
         }
     }
 
+    // An immutable slice of one request. No prompt, path or conversation ID.
+    internal sealed class UsagePoint {
+        public readonly long at_ms,tokens;
+        public readonly long? input,cached,output,reasoning;
+        public UsagePoint(long at,Stats s) {
+            at_ms=at;tokens=s.Context;
+            input=Valid(s.RecentInput);output=Valid(s.RecentOutput);
+            cached=s.RecentCached<=s.RecentInput?Valid(s.RecentCached):null;
+            reasoning=s.RecentReasoning<=s.RecentOutput?Valid(s.RecentReasoning):null;
+        }
+        static long? Valid(long n) { return n>=0 ? (long?)n : null; }
+    }
+
     internal sealed class Stats {
+        internal const int HistorySize=60;
+        // Publish by replacement so a Copy() held by either renderer stays stable.
+        static readonly UsagePoint[] EmptyHistory=new UsagePoint[0];
+        internal UsagePoint[] History=EmptyHistory;
+        internal void Record(long at) {
+            int take=Math.Min(HistorySize-1,History.Length);
+            var next=new UsagePoint[take+1];
+            Array.Copy(History,History.Length-take,next,0,take);
+            next[take]=new UsagePoint(at,this);
+            History=next;
+        }
+        // The per-request series only goes to the local display, never to MCP.
+        internal object DisplayData() { return new {summary=PublicData(),trend=History}; }
         public long Total=-1, Input=-1, Cached=-1, Output=-1, Reasoning=-1, Context=-1, Window=-1;
         public long Updated, QuotaAt, SpeedTokens=-1, SpeedMs;
         public long RecentInput=-1,RecentCached=-1,RecentOutput=-1,RecentReasoning=-1,FirstMs=-1,FirstAt;
@@ -94,8 +120,8 @@ namespace Longlong {
         static readonly Regex Latency=new Regex(@"""time_to_first_token_ms""\s*:\s*(\d{1,10})\s*[,}]",RegexOptions.Compiled);
         static readonly Regex ModelName=new Regex(@"^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,85}$",RegexOptions.Compiled);
         internal static string SanitizeName(string s) {return !String.IsNullOrWhiteSpace(s) && ModelName.IsMatch(s)?s:"";}
-        long start, boundary, responseEnd, lastCount=-1, lastTotal=-1;
-        bool recordSinceCount, hasCount;
+        long start, boundary, responseEnd, lastCount=-1, lastTotal=-1, historyTotal=-1;
+        bool recordSinceCount, hasCount, historyFromRecord;
         public bool HasCount { get { return hasCount; } }
 
         public void Accept(string line) {
@@ -149,6 +175,7 @@ namespace Longlong {
                 string model=SanitizeName(p.Str("model"));
                 if(model.Length>0)Data.Model=model;
                 UpdateUsage(sum,u,time);
+                RecordRequest(sum,u,time,false);
                 Measure(u.Number("output_tokens"),time,true);
                 recordSinceCount=true;
                 start=responseEnd=0; boundary=time;
@@ -170,6 +197,7 @@ namespace Longlong {
             if(totals!=null || last!=null) {
                 hasCount=true;
                 UpdateUsage(totals,last,time);
+                RecordRequest(totals,last,time,true);
                 long outCount=last.Number("output_tokens");
                 bool include=!(info.Value("last_usage_includes_reasoning") is bool) || (bool)info.Value("last_usage_includes_reasoning");
                 if(!recordSinceCount && (Data.Total!=lastTotal || outCount!=lastCount)) {
@@ -178,6 +206,31 @@ namespace Longlong {
                 lastTotal=Data.Total; lastCount=outCount;
                 start=responseEnd=0; boundary=time; recordSinceCount=false;
             }
+        }
+        void RecordRequest(Obj sum,Obj last,long time,bool count) {
+            if(last==null || Data.Context<=0 || Data.RecentInput<0 || Data.RecentOutput<0)return;
+            // Context-only checkpoints (e.g. after compaction) may have a
+            // positive context total with no request input or output.
+            if(Data.RecentInput==0&&Data.RecentOutput==0)return;
+            // A token_usage_record is often followed by a token_count carrying
+            // the same request, then repeated on a quota-only refresh.
+            long total=sum==null?-1:Data.Total;
+            if(Data.History.Length>0) {
+                var prev=Data.History[Data.History.Length-1];
+                if(time<prev.at_ms)return;
+                // The two event families can report different cumulative totals
+                // (e.g. after compaction). Pair the last-request fields instead.
+                bool paired=count && historyFromRecord;
+                bool duplicate=total>=0 && historyTotal==total;
+                if(duplicate || ((paired || time==prev.at_ms) && prev.tokens==Data.Context &&
+                    prev.input==Data.RecentInput && prev.output==Data.RecentOutput)) {
+                    if(total>=0)historyTotal=total;
+                    if(count)historyFromRecord=false;
+                    return;
+                }
+            }
+            historyTotal=total;historyFromRecord=!count;
+            Data.Record(time);
         }
         void Measure(long tokens,long end,bool includes) {
             long begin=start>0 ? start : boundary;
@@ -220,7 +273,9 @@ namespace Longlong {
                     long size=Initial;
                     do {
                         Reset(Math.Max(0,end-size)); ReadUntil(s,end);
-                        if(parser.HasCount || end<=size || size>=32L*1024*1024) {
+                        // Backfill recent requests on open, with a bounded tail even on huge threads.
+                        bool enough=parser.HasCount && (parser.Data.History.Length>=Stats.HistorySize || size>=8L*1024*1024);
+                        if(enough || end<=size || size>=32L*1024*1024) {
                             if((parser.Data.FirstAt==0 || parser.Data.TurnAt==0) && end>size) FindLastTime(s,end-size);
                             break;
                         }

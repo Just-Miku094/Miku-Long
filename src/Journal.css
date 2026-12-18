@@ -1,0 +1,154 @@
+/* Daily page and locally drawn postcard. The palette follows the author. */
+.panel[data-overview][data-journal] {width:min(682px,calc(100vw - 22px))}
+.panel[data-overview][data-postcard] {width:min(656px,calc(100vw - 22px))}
+.jView {--j-tone:var(--j-hue);--j-mist:color-mix(in srgb,var(--j-tone) 8%,var(--ov-bg));min-width:0}
+:host([data-dark]) .jView {--j-tone:var(--j-bright)}
+.jPaper,.jPrint {display:flex;flex-direction:column;gap:13px;min-width:0}
+.jTools,.jDates,.jByline,.jPrintTools,.jFoot {display:flex;align-items:center;gap:9px}
+.jTools {flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--ov-line)}
+.jDates {gap:5px;border-radius:9px;background:var(--ov-muted);font-size:13px}
+.jDates b {white-space:nowrap;font-weight:650;min-width:88px;text-align:center}
+.jDates .icon {width:29px;height:30px}
+.jDates .icon svg {width:15px;height:15px}
+.jSubtle,.jAgain {border-radius:8px;font-size:12.1px;font-weight:550;line-height:1.35;color:var(--j-tone);gap:5px}
+.jAgain svg {width:13px;height:13px}
+.jSubtle {background:var(--j-mist);padding:7px 11px}
+.jView button:disabled {color:var(--soft);opacity:.48;cursor:default}
+.jPostButton {gap:6px;padding:7px 13px;border-radius:9px;background:var(--j-tone);color:#fff;font-size:12.2px;white-space:nowrap;font-weight:600}
+:host([data-dark]) .jPostButton {color:#121a28}
+.jPostButton svg {width:14px;height:14px}
+.jPostButton:hover,.jAgain:hover,.jSubtle:hover {filter:brightness(1.1)}
+.jHero {display:flex;align-items:center;gap:15px;position:relative;isolation:isolate;overflow:hidden;
+  padding:8px 19px 8px 8px;border-radius:15px;border:1px solid color-mix(in srgb,var(--j-tone) 24%,transparent);
+  background:linear-gradient(110deg,color-mix(in srgb,var(--j-tone) 15%,var(--ov-bg)),var(--j-mist) 54%,var(--ov-bg))}
+.jHero:before,.jHero:after {content:'';position:absolute;z-index:-1;inset:-40px auto auto -21px;width:167px;height:167px;
+  border-radius:50%;border:1px dashed color-mix(in srgb,var(--j-tone) 19%,transparent);transform:rotate(-19deg)}
+.jHero:after {inset:-54px auto auto -50px;width:198px;height:196px}
+.jAvatar {position:relative;flex:none;height:93px;width:99px;border-radius:40px}
+.jAvatar svg.jSwap {position:absolute;bottom:1px;right:0;width:21px;height:21px;color:var(--j-tone);padding:4px;border-radius:50%;background:var(--ov-bg);box-shadow:0 0 0 1px var(--ov-line)}
+.jAvatar canvas {width:94px;height:94px;transition:transform .24s ease}
+.jAvatar:hover canvas {transform:rotate(-5deg) translateY(-3px)}
+.jAvatar:active canvas {transform:scale(.93)}
+.jWords {min-width:0;flex:1}
+.jByline {justify-content:space-between;color:var(--j-tone);font-size:14px}
+.jWords p {overflow-wrap:anywhere;font-size:14.3px;line-height:1.7;margin:6px 0 0;text-wrap:pretty}
+.jGrid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.jGrid>div {min-width:0;border:1px solid var(--ov-line);background:var(--ov-muted);padding:10px 12px;border-radius:11px}
+.jGrid b {display:block;font-size:19px;line-height:1.45;font-weight:650;letter-spacing:-.3px;margin-top:2px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.jGrid>div:first-child b {color:var(--j-tone)}
+.jActivity,.jSplit {display:flex;flex-direction:column;gap:9px}
+.jSplit {padding:2px 3px;font-size:12.5px}
+.jSplit .jShareRail {background:color-mix(in srgb,var(--j-tone) 28%,var(--ov-muted))}
+.jSplit .jShareRail i {background:var(--j-tone)}
+.jActivity {padding:12px 15px 10px;border:1px solid var(--ov-line);border-radius:13px;background:var(--ov-muted)}
+.jActivity .ovAxis {margin:0}
+.jHours {display:grid;grid-template-columns:repeat(24,1fr);height:96px;outline:none;
+  background:repeating-linear-gradient(to top,var(--ov-line) 0 1px,transparent 1px 33.33%)}
+.jHours:focus-visible {outline:2px solid var(--j-tone);outline-offset:3px;border-radius:4px}
+.jHours span {height:100%;cursor:crosshair;display:flex;align-items:flex-end;justify-content:center;border-radius:4px 4px 0 0}
+.jHours i {width:73%;min-height:3px;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--j-tone) 51%,var(--white))}
+.jHours span[data-pick] {background:color-mix(in srgb,var(--j-tone) 13%,transparent)}
+.jHours span[data-peak] i,.jHours span[data-pick] i {background:var(--j-tone)}
+.jFoot,.jPrintTools {justify-content:space-between;flex-wrap:wrap;font-size:11.6px}
+.jPostcard {display:block;width:100%;height:auto;max-width:100%;border-radius:14px;box-shadow:0 0 0 1px var(--ov-line)}
+.jPrintTools {gap:6px}
+@container(max-width:510px){
+  .jGrid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .jGrid>div {padding:7px 10px}
+  .jGrid b {font-size:17px}
+  .jHero {gap:8px;padding:10px 10px 10px 3px}
+  .jAvatar,.jAvatar canvas {height:70px;width:70px}
+  .jWords p {font-size:12.8px;line-height:1.6}
+  .jByline {flex-wrap:wrap;gap:4px;font-size:12px}
+  .jAgain {font-size:11.4px}
+  .jSplit,.jActivity .ovSmall {font-size:11.3px}
+  .jSplit .ovSnap,.jActivity .ovSnap {flex-wrap:wrap}
+  .jDates {gap:1px;font-size:12px}
+  .jDates b {min-width:78px}
+  .jSubtle,.jPostButton {padding:7px 8px;font-size:11.6px}
+  .jTools {gap:5px}
+  .jActivity {padding:11px 9px}
+  .jHours {height:73px}
+  .jFoot {font-size:10.9px;gap:5px}
+}
+@container(max-width:430px){
+  .jPaper:has(.jWriter:not([hidden])) {gap:8px}
+  .jWriter {gap:8px}
+  .jGateway {padding:8px 10px;gap:7px}
+  .jCompose {gap:7px}
+  .jWriter .jDraft {min-height:57px;padding:7px 10px;line-height:1.55}
+  .jWriter .ovGroup button {font-size:11.5px;padding:5px 7px}
+  .jWriterFoot {align-items:center}
+  .jWriterFoot>span {flex:1}
+  .jWriter .jSave {width:auto}
+  .jPaper:has(.jWriter:not([hidden])) .jTools {padding-top:8px}
+  .jPaper:has(.jWriter:not([hidden])) .jHero {padding-block:5px}
+  .jPaper:has(.jWriter:not([hidden])) .jAvatar,.jPaper:has(.jWriter:not([hidden])) .jAvatar canvas {width:54px;height:54px}
+}
+@container(max-width:340px){
+  .jPostButton svg {display:none}
+  .jDates .icon {width:25px}
+  .jByline {align-items:flex-start;flex-direction:column}
+  .jHero {gap:6px}
+  .jAvatar,.jAvatar canvas {height:59px;width:59px}
+}
+@media(max-height:650px){
+  .jPaper {gap:9px}
+  .jHours {height:68px}
+  .jAvatar,.jAvatar canvas {height:73px;width:73px}
+  .jPostcard {width:auto;max-height:calc(100vh - 152px);margin:0 auto;object-fit:contain}
+}
+@media(min-width:924px){
+  .panel[data-overview] .ovTwin {display:inline-flex}
+}
+.overviewDock[data-roomy] .ovTwin {display:inline-flex}
+/* An editor uses the chart area so that opening it doesn't move the composer. */
+.jWriter {display:flex;flex-direction:column;gap:13px;min-width:0;font-size:12.5px}
+.jWriterHead,.jWriterFoot,.jTopicRow,.jProfile,.jRouteRow,.jSlots {display:flex;align-items:center;gap:9px;min-width:0}
+.jWriterHead,.jWriterFoot,.jProfile {justify-content:space-between;flex-wrap:wrap}
+.jWriterHead .ovGroup button {padding:6px 13px}
+.jModes button[aria-pressed=true],.jProfile b {color:var(--j-tone)}
+.jProfile b {letter-spacing:1px;font-size:11.5px}
+.jProfile span {overflow-wrap:anywhere}
+.jWriter .jSubtle {white-space:nowrap}
+.jGateway,.jCompose {display:flex;flex-direction:column;min-width:0;gap:10px}
+.jGateway {padding:13px 14px;border-radius:12px;border:1px solid var(--ov-line);background:var(--ov-muted)}
+.jWriter .jChoice {font-size:12.2px;height:32px;padding:0 5px 0 9px;min-width:0;max-width:100%}
+.jTopicRow .jChoice {flex:0 0 114px}
+.jRouteRow .jChoice {flex:1}
+.jWriter .jChoice:disabled {opacity:.77;cursor:default}
+.jWriter .jChoice option {background:var(--ov-bg);color:var(--ink)}
+.jTopicRow {flex-wrap:wrap}
+.jTopicRow>span {margin-left:auto}
+.jSlots {gap:6px;flex-wrap:wrap}
+.jSlot {font-size:12.3px;color:var(--j-tone);background:var(--j-mist);font-family:"Cascadia Mono",monospace;padding:4px 7px;border-radius:6px}
+.jSlot:hover,.jEditButton[aria-expanded=true] {box-shadow:inset 0 0 0 1px currentColor}
+.jDraft {box-sizing:border-box;padding:11px 13px;background:var(--white);color:var(--ink);font:13.6px/1.65 var(--font);
+  width:100%;border:1px solid var(--ov-line);border-radius:11px;resize:vertical;min-height:68px;max-height:150px;
+  outline:none;-webkit-app-region:no-drag;user-select:text;-webkit-user-select:text;cursor:text;overflow-wrap:anywhere}
+.jDraft:focus {border-color:var(--j-tone);box-shadow:0 0 0 2px var(--j-mist)}
+.jDraft::placeholder {color:var(--soft);opacity:.8}
+.jWriterFoot>span {min-width:0;flex:1;overflow-wrap:anywhere}
+.jWriterFoot>span[data-alert] {color:var(--j-tone)}
+@container(max-width:480px){
+  .jWriterHead .ovGroup button {padding:6px 8px;font-size:11.8px}
+  .jModes {flex:1 0 auto}
+  .jModes button {flex:1}
+  .jGateway {padding:10px}
+  .jRouteRow {flex-wrap:wrap;gap:7px}
+  .jRouteRow .jChoice {flex:1 0 100%}
+  .jRouteRow button {flex:auto}
+  .jWriter .ovSmall {font-size:11.4px}
+  .jWriter .jDraft {font-size:12.8px}
+  .jTopicRow {gap:6px}
+  .jTopicRow .jChoice {flex-basis:99px}
+  .jSlot {font-size:11.4px}
+}
+@container(max-width:355px){
+  .jTools .spacer {display:none}
+  .jTools .jEditButton {margin-left:auto}
+  .jTools {justify-content:space-between}
+  .jWriterFoot {align-items:flex-start}
+  .jWriterFoot>span {flex-basis:100%}
+  .jSave {width:100%}
+}

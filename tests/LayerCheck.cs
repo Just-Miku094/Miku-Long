@@ -24,6 +24,14 @@ namespace Longlong {
         var p=new byte[w*h*4];bitmap.CopyPixels(p,w*4,0);return p;
     }
     Task<string> Eval(string expression){return browser.CoreWebView2.ExecuteScriptAsync(expression);}
+    async Task ExpectDom(string testExpression,string label){
+        // Off-screen WebView2 can throttle requestAnimationFrame to 1 Hz.
+        for(int n=0;n<35;n++){
+            if(await Eval(testExpression)=="true"){Assert(true,label);return;}
+            await Task.Delay(75);
+        }
+        throw new InvalidOperationException(label+" "+await Eval("[document.visibilityState,"+Api+".status().open,"+Api+".status().overview,innerWidth,innerHeight]"));
+    }
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern void NotifyWinEvent(uint kind,IntPtr handle,int obj,int item);
     async Task TestWindowMotion(Desktop.RECT rect,double dpi,SceneBox box,Stats sample){
@@ -151,6 +159,8 @@ namespace Longlong {
     async Task Check(){
         var sample=new Stats {Total=8388587,Input=8360053,Cached=8236290,Output=28534,Reasoning=3458,Context=133487,Window=258400,
                         Updated=1797404470000,SpeedMs=3970,SpeedTokens=286,QuotaAt=1797404470000,Primary=new Quota(86,300,1797414420),Secondary=new Quota(98,10080,1798001220),State="示例"};
+        sample.RecentInput=133201;sample.RecentCached=126001;sample.RecentOutput=286;sample.RecentReasoning=88;
+        sample.Record(sample.Updated);
         var box=new SceneBox{x=100,y=620,w=736,h=98,floor=579,center=416,gap=365,row=696,zoom=1,left=0,top=0,right=936};
         double dpi=Desktop.GetDpiForWindow(hwnd)/96.0;
         var rect=new Desktop.RECT{L=-16000,T=-16000,R=-16000+(int)(936*dpi),B=-16000+(int)(740*dpi)};
@@ -183,6 +193,36 @@ namespace Longlong {
         Assert((await Eval(state+".companions.frequency"))=="\"often\"","activity control is functional");
         Send(new {command="close"});await Task.Delay(150);
         Assert(!Open,"outside dismissal");
+        await Eval(Api+".tick(null,'center')");await Task.Delay(280);
+        Assert(Open&&await Eval(state+".center")=="\"trend\"","right drawer in the native WebView");
+        Assert(await Eval(shadow+".querySelector('.panel').getBoundingClientRect().bottom<579")=="true","drawer clears editor");
+        Assert(await Eval(shadow+".querySelector('.centerReadout strong').textContent")=="\"133,487\"","request history reaches native layer");
+        Assert(await Eval(shadow+".querySelector('.centerPin').hidden")=="true","no in-app pin in native mode");
+        await Eval(shadow+".querySelector('#ll-tab-pets').click()");
+        Assert(await Eval(shadow+".querySelector('.petFrequency button:last-child').getAttribute('aria-pressed')")=="\"true\"","pet settings shared with popup");
+        await Eval(shadow+".querySelector('.centerSmall').click()");
+        Assert(Open&&await Eval(state+".center")=="null","switch back to original panel");
+        Send(new {command="close"});await Task.Delay(150);
+        await Eval(Api+".tick({selection:'none',thread_suffix:''})");
+        const string dock=shadow+".querySelector('.overviewDock')";
+        await ExpectDom(dock+".matches(':popover-open') && "+state+".overview?.days===0","home asks for a local report in a native WebView");
+        await Eval(Api+".tick(null,null,null,{state:'ready',project:0,days:0,sessions:31,agents:9,messages:1234,projects:[],models:[],usage:{tokens:0,requests:0},heat:{},today:'2026-12-18',active:10})");
+        await Task.Delay(150);
+        Assert(await Eval(dock+".querySelector('.ovTile b').textContent")=="\"31\"","native totals delivered separately from the current thread");
+        Assert(await Eval(dock+".getBoundingClientRect().bottom<579")=="true","overview stays above the input");
+        await Eval(dock+".querySelector('.ovDiary').click()");
+        await ExpectDom(shadow+".querySelector('.jPaper').offsetWidth>0 && "+shadow+".querySelectorAll('.jHours span').length===24","daily journal and hour chart in native WebView");
+        await Eval(shadow+".querySelector('.jEditButton').click()");
+        await ExpectDom(shadow+".querySelector('.jDraft').offsetWidth>0 && "+shadow+".querySelector('.jGateway').hidden","native writer opens in local mode");
+        Send(new {journal=new {book=new {entries=new[]{new {actor="gpt",topic="any",text="LOCAL_ENTRY"}}}}});
+        await ExpectDom(shadow+".querySelector('.jWords p').textContent==='LOCAL_ENTRY'","native bridge refreshes personal lines");
+        await Eval(shadow+".querySelector('.jEditButton').click()");
+        await Eval(shadow+".querySelector('.jAvatar').click();"+shadow+".querySelector('.jTools .jPostButton').click()");
+        await ExpectDom(shadow+".querySelector('.jPostcard').offsetWidth>0 && !"+shadow+".querySelector('.ovProject').offsetWidth","native postcard hides the project");
+        Send(new {command="close"});
+        await ExpectDom("!"+state+".open && "+dock+".matches(':popover-open')","back to native landing from postcard");
+        await Eval(Api+".tick("+Json.Dump(sample.DisplayData())+")");
+        await ExpectDom(state+".overview===null && !"+dock+".matches(':popover-open')","stop reporting when back in a thread");
         var homes=await Eval(state+".companions.members.map(m=>[m.bounds.x,m.bounds.width])");
         box.chipX=284;box.chipTop=-41.333;box.chipHeight=33.333;box.chipWidth=168;box.floor=box.y;
         Present(IntPtr.Zero,rect,dpi,box,sample,false,false);await Task.Delay(1050);

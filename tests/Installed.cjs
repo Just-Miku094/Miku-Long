@@ -31,11 +31,12 @@ foreach($name in $asm.GetManifestResourceNames()){
 const payload=execFileSync('pwsh',['-NoProfile','-Command',command],{env:{...process.env,TEST_METER_EXE:exe},windowsHide:true,maxBuffer:40*1024*1024,encoding:'utf8'})
 const {images,text}=JSON.parse(payload)
 for(const [key,data] of Object.entries(stills))assert(images[key]===data&&data.length>0&&data.length<=1100000,'desktop payload mismatch '+key)
-const files=['Prism.css','Instrument.css','Companions.css','Prism.js','Companions.js','Motion.js','Actions.js','Layer.js']
+assert.deepEqual(JSON.parse(text['lines.json']),require('../assets/journal/lines.json'))
+const files=['Prism.css','Instrument.css','Companions.css','Center.css','Overview.css','Journal.css','Glass.css','Prism.js','Companions.js','Motion.js','Actions.js','Layer.js','Center.js','Overview.js','Journal.js','JournalWriter.js','ModelPlot.js']
 for(const f of files)assert.equal(text[f].trim().replaceAll('\r',''),fs.readFileSync(path.join(root,'src',f),'utf8').trim().replaceAll('\r',''),'code matches '+f)
-const css=files.slice(0,3).map(key=>text[key]).join('\n')
+const css=files.filter(f=>f.endsWith('.css')).map(key=>text[key]).join('\n')
 const catalog=JSON.parse(text['catalog.json']),sprites=JSON.parse(text['frames.json'])
-const source=text['Prism.js'].trim()+'('+[JSON.stringify(css),JSON.stringify({petX:[35,330,660,965]}),JSON.stringify(example),'true',text['Companions.js'],text['catalog.json'],stills.gpt?'{}':'{poseGallery:true}',text['Motion.js'],text['Actions.js'],text['frames.json']].join(',')+')'
+const source=text['Prism.js'].trim()+'('+[JSON.stringify(css),JSON.stringify({petX:[35,330,660,965]}),JSON.stringify(example),'true',text['Companions.js'],text['catalog.json'],stills.gpt?'{}':'{poseGallery:true}',text['Motion.js'],text['Actions.js'],text['frames.json'],text['Center.js'],text['Overview.js'],text['Journal.js'],text['JournalWriter.js'],text['ModelPlot.js'],text['lines.json']].join(',')+')'
 ;(async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'})
  try{
@@ -84,6 +85,44 @@ const source=text['Prism.js'].trim()+'('+[JSON.stringify(css),JSON.stringify({pe
     console.log('PASS '+(bad?'missing sheet fallback':'real embedded frames')+', four carries and 100 nonblank flight/landing samples')
   }
   await feed(false)
+  await p.evaluate(summary=>globalThis.__longlongCodexPrism_2.tick({
+    summary,trend:[{at_ms:summary.updated_ms,tokens:summary.context.used,input:summary.request.input,
+      cached:summary.request.cached_input,output:summary.request.output,reasoning:summary.request.reasoning_output}]
+  },'center'),example)
+  assert.equal(await p.locator('.centerReadout strong').textContent(),'133,487')
+  await p.locator('.openOverview').click()
+  assert.equal(await p.evaluate(()=>globalThis.__longlongCodexPrism_2.status().overview.days),0)
+  await p.evaluate(()=>globalThis.__longlongCodexPrism_2.tick(null,null,null,{state:'ready',project:0,days:0,
+    sessions:23,agents:4,messages:121,active:10,usage:{tokens:0,requests:0},projects:[],models:[],today:'2026-12-18',heat:{}}))
+  assert.equal(await p.locator('.ovTile b').first().textContent(),'23')
+  await p.locator('.ovDiary').click()
+  assert(await p.locator('.jPaper').isVisible())
+  assert.equal(await p.locator('.jHours span').count(),24)
+  await p.locator('.jEditButton').click()
+  assert(await p.locator('.jWriter').isVisible())
+  assert(!await p.locator('.jGateway').isVisible())
+  await p.locator('.jDraft').fill('本机随笔。')
+  assert(!await p.locator('.jSave').isDisabled())
+  await p.keyboard.press('Escape')
+  await p.locator('.jTools .jPostButton').click()
+  assert(await p.locator('.jPostcard').isVisible())
+  await p.keyboard.press('Escape')
+  await p.keyboard.press('Escape')
+  await p.locator('.ovHead button[title="返回控制中心"]').click()
+  await p.locator('#ll-tab-quota').click()
+  assert.equal(await p.locator('.centerWheel b').first().textContent(),'86%')
+  await p.locator('#ll-tab-pets').click()
+  await p.locator('.petTips summary').click()
+  await p.locator('.petSamples button:nth-child(3)').click()
+  await p.locator('.petPaper canvas[data-loaded="2-office"]').waitFor({timeout:4000})
+  await p.locator('.centerSmall').click()
+  assert(await p.locator('.deck').isVisible())
+  assert.equal(await p.locator('.gaugeTitle span').textContent(),'Miku-Long')
+  await p.evaluate(()=>window.dispatchEvent(new Event('blur')))
+  assert(await p.locator('.deck').isVisible())
+  await p.keyboard.press('Escape')
+  assert(!(await p.evaluate(()=>globalThis.__longlongCodexPrism_2.status().open)))
+  console.log('PASS embedded control center, overview, quota, pet replay, signature and intentional dismissal')
   const count=await p.evaluate(async({code,sprites,images,catalog})=>{
     const create=(0,eval)(code),photos=new Map()
     const cache=create(sprites,catalog,k=>createImageBitmap(new Blob([Uint8Array.fromBase64(images[k])],{type:'image/webp'})),photos)

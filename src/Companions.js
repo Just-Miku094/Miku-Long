@@ -163,7 +163,7 @@
     tabs.push(button(nav,'',name,()=>{tab(i);schedule()},name));
     pages.push(el('div','petPane',stage));
   }
-  function tab(i){
+  function tab(i,replay=-1){
     if(section===4)cancelPreview();
     section=i;
     for(let j=0;j<pages.length;j++){
@@ -174,7 +174,8 @@
     if(i===4){
       // Enter on a still. Preview buttons are specific to the character,
       // and only an explicit click should replay a scene.
-      if(angle>=viewNames.length)angle=0;
+      if(replay>=0)angle=replay+4;
+      else if(angle>=viewNames.length)angle=0;
       renderStill();
     }
     if(stage.parentNode)stage.parentNode.scrollTop=0;
@@ -202,6 +203,15 @@
     return {card,portrait};
   });
   const help=el('p','note petHelp',team);
+  const tips=el('details','petTips',team);
+  const intro=el('summary','',tips);
+  el('b','',intro,'怎么玩');
+  el('span','',intro,'点播动作 · 叠罗汉 · 互动图鉴');
+  const samples=el('div','petSamples',tips);
+  el('p','note',tips,'点上面的动作就能试播。更多动作在「'+tabs[4].textContent+'」里，选好角色后再点动作名就能重播。');
+  el('p','note',tips,'收起面板，拖到同伴头顶停稳再松手。叠满四层以后点彩虹，就能把她们推倒。双击可以换贴图。');
+  el('p','note',tips,'「散步」和「原地」都保留闲时动作。活动频率控制她们多久玩一次。「静止」会暂停闲时活动。');
+  button(tips,'plain','去互动图鉴看解锁方法',()=>{tab(3);tabs[3].focus({preventScroll:true})},'查看互动图鉴 ›');
   const prefsArea=el('section','petPrefs',pages[0]);
   choices(prefsArea,'petSize','大小',[['small','迷你'],['medium','标准'],['large','大号']]);
   choices(prefsArea,'petIdle','闲时',[['walk','散步'],['stay','原地'],['quiet','静止']]);
@@ -318,6 +328,13 @@
   const demos=attr(el('div','petDemos',gallery),{role:'group','aria-label':'预览闲时动作'});
   const maxClips=Math.max(...art.pastimes.map(clips=>Object.keys(clips).length));
   const previews=Array.from({length:maxClips},(_,n)=>button(demos,'','预览',()=>{angle=n+4;renderStill()}));
+  for(const [i,scene] of ['starlight','paint','office','bubbles'].entries()){
+    const label=names[i]+' · '+titles[scene];
+    button(samples,'','点播 '+label,()=>{
+      selected=i;tab(4,Object.keys(art.pastimes[i]).indexOf(scene));
+      previews[angle-4]?.focus({preventScroll:true});
+    },label);
+  }
   const caption=el('p','note petCredit',gallery);
   const credit=el('p','note petCredit',gallery);
   const rights=el('p','note petCredit',gallery);
@@ -418,7 +435,7 @@
   }
   const foot=el('div','foot petFooter',stage);
   button(foot,'plain muted','重置站位',resetSpots,'重置站位');
-  button(foot,'plain','完成桌宠设置',()=>show(true),'完成');
+  button(foot,'plain','完成桌宠设置',api.finish,'完成');
   // Roots use normalized horizontal homes. A base reference points to the next
   // character below. A malformed or unavailable link must never create a cycle.
   function roots(bases) {
@@ -1854,7 +1871,8 @@
     else arm();
   }
   return {
-    theme,layout,check,refresh,detach,supply,
+    theme,layout,check,refresh,detach,supply,sticker,
+    floor:()=>visible&&geo&&shelf.isConnected?shelf.getBoundingClientRect().bottom-geo.size-(geo.height-1)*geo.stride:null,
     preserve:()=>({petJournal:prefs().petJournal}),
     panel(open,settings){
       cancelPreview();

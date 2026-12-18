@@ -143,6 +143,16 @@ namespace Longlong {
             if(attached){left-=r.L;top-=r.T;}
             SetWindowPos(hwnd,IntPtr.Zero,left,top,w,h,0x0010|0x0004|0x0200);
         }
+        [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd,uint command);
+        internal static void FloatWithOwner(Window window,IntPtr target,bool active){
+            if(window.Topmost==active)return;
+            window.Topmost=active;
+            if(active||!Exists(target))return;
+            var handle=new WindowInteropHelper(window).Handle;
+            var before=GetWindow(target,3); // GW_HWNDPREV
+            if(before!=IntPtr.Zero&&before!=handle)
+                SetWindowPos(handle,before,0,0,0,0,0x0010|0x0001|0x0002|0x0200);
+        }
         public static string SessionKey(IntPtr w) {
             try { using(var p=Process.GetProcessById((int)Pid(w))) return p.Id.ToString()+"-"+p.StartTime.ToUniversalTime().Ticks; }
             catch { return ""; }

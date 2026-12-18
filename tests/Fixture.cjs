@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path')
 const read=f=>fs.readFileSync(path.join(__dirname,'../src',f),'utf8')
-const css=['Prism.css','Instrument.css','Companions.css'].map(read).join('\n')
+const css=['Prism.css','Instrument.css','Companions.css','Center.css','Overview.css','Journal.css','Glass.css'].map(read).join('\n')
 const catalog=require('../assets/gijinka/catalog.json')
 const frames=require('../assets/gijinka/actions/frames.json')
 const stills={}
@@ -12,7 +12,7 @@ for(const {key,options} of catalog){
     stills[name]=fs.readFileSync(path.join(__dirname,'../assets/gijinka',file)).toString('base64')
   }
 }
-const app=(prefs={},data=example,images=stills)=>read('Prism.js').trim()+'('+JSON.stringify(css)+','+JSON.stringify(prefs)+','+JSON.stringify(data)+',true,'+read('Companions.js').trim()+','+JSON.stringify(catalog)+','+JSON.stringify(fullArt?images:{...images,poseGallery:true})+','+read('Motion.js').trim()+','+read('Actions.js').trim()+','+JSON.stringify(frames)+')'
+const app=(prefs={},data=example,images=stills)=>read('Prism.js').trim()+'('+JSON.stringify(css)+','+JSON.stringify(prefs)+','+JSON.stringify(data)+',true,'+read('Companions.js').trim()+','+JSON.stringify(catalog)+','+JSON.stringify(fullArt?images:{...images,poseGallery:true})+','+read('Motion.js').trim()+','+read('Actions.js').trim()+','+JSON.stringify(frames)+','+read('Center.js').trim()+','+read('Overview.js').trim()+','+read('Journal.js').trim()+','+read('JournalWriter.js').trim()+','+read('ModelPlot.js').trim()+','+JSON.stringify(require('../assets/journal/lines.json'))+')'
 const example={
   model:'gpt-6.3-astra',reasoning_effort:'persistent',request:{input:133201,cached_input:126001,output:286,reasoning_output:88,cache_hit_percent:94.59},completed_turn:{time_to_first_token_ms:8440,recorded_at_ms:1797400000000},
   status:'已读取',selection:'current',thread_suffix:'TEST1234',

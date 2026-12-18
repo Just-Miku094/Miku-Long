@@ -138,15 +138,15 @@ namespace Longlong {
         }
         public Obj Mount(Stats data,Func<bool> current,Action<Obj> started) {
             if(!attached)throw new InvalidOperationException();
-            var css=Asset("Prism.css")+"\n"+Asset("Instrument.css")+"\n"+Asset("Companions.css");
+            var css=Asset("Prism.css")+"\n"+Asset("Instrument.css")+"\n"+Asset("Companions.css")+"\n"+Asset("Center.css")+"\n"+Asset("Overview.css")+"\n"+Asset("Journal.css")+"\n"+Asset("Glass.css");
             // Each message stays well below the Framework serializer limit. Only
             // embedded images are sent, once per mount, never on usage updates.
             var artwork=Assembly.GetExecutingAssembly().GetManifestResourceNames();
             var pictures=new Dictionary<string,string>();
             int length=0;
-            var result=Evaluate(Asset("Prism.js").Trim()+"("+Json.Dump(css)+","+Json.Dump(PanelOptions.Load())+","+Json.Dump(data.PublicData())+",false,"+
+            var result=Evaluate(Asset("Prism.js").Trim()+"("+Json.Dump(css)+","+Json.Dump(PanelOptions.Load())+","+Json.Dump(data.DisplayData())+",false,"+
                 Asset("Companions.js").Trim()+","+Asset("catalog.json").Trim()+","+LocalPage.ArtOptions()+","+Asset("Motion.js").Trim()+","+
-                Asset("Actions.js").Trim()+","+Asset("frames.json").Trim()+")");
+                Asset("Actions.js").Trim()+","+Asset("frames.json").Trim()+","+Asset("Center.js").Trim()+","+Asset("Overview.js").Trim()+","+Asset("Journal.js").Trim()+","+Asset("JournalWriter.js").Trim()+","+Asset("ModelPlot.js").Trim()+","+Asset("lines.json").Trim()+")");
             installed=result!=null&&result.ContainsKey("available");
             if(!installed)return null;
             started(result);
@@ -170,9 +170,9 @@ namespace Longlong {
             if(pictures.Count>0)result=Evaluate(Api+".pictures("+Json.Dump(pictures)+")");
             return result;
         }
-        public Obj Update(Stats data,bool reveal,long ack) {
+        public Obj Update(Stats data,bool reveal,long ack,object overview,object journal) {
             string action=reveal?"show":"";
-            return Evaluate(Api+"?.tick("+(data==null?"null":Json.Dump(data.PublicData()))+","+Json.Dump(action)+","+ack.ToString(System.Globalization.CultureInfo.InvariantCulture)+")");
+            return Evaluate(Api+"?.tick("+(data==null?"null":Json.Dump(data.DisplayData()))+","+Json.Dump(action)+","+ack.ToString(System.Globalization.CultureInfo.InvariantCulture)+","+Json.Dump(overview)+","+Json.Dump(journal)+")");
         }
         public void Dispose(){
             if(installed && socket.State==WebSocketState.Open) {
@@ -187,6 +187,7 @@ namespace Longlong {
     // reloads without taking over a different app or restarting the client.
     internal sealed class ComposerLink : IDisposable {
         readonly Source source=new Source(Source.Home);
+        readonly LocalTotals totals=new LocalTotals(Source.Home);
         readonly AutoResetEvent wake=new AutoResetEvent(false);
         readonly Thread worker;
         readonly IntPtr statusWindow;
@@ -240,8 +241,10 @@ namespace Longlong {
                         Func<bool> current=delegate{return !halted&&pid==owner;};
                         if(!current())continue;
                         Stats data=source.Get();
+                        bool wasExpired=data.Primary!=null&&data.Primary.Expired,weekExpired=data.Secondary!=null&&data.Secondary.Expired;
                         var state=page.Mount(data,current,Publish);
-                        int misses=0;
+                        int misses=0;object lastOverview=null;
+                        var journal=new JournalPort();
                         while(current()&&state!=null){
                             Publish(state);
                             if(Active)failures=misses=0;
@@ -258,11 +261,15 @@ namespace Longlong {
                             if(!current())break;
                             bool reveal=show;show=false;
                             var next=source.Get();
-                            bool change=next.Id!=data.Id||next.Updated!=data.Updated||next.QuotaAt!=data.QuotaAt||next.State!=data.State||
+                            bool expired=next.Primary!=null&&next.Primary.Expired,secondExpired=next.Secondary!=null&&next.Secondary.Expired;
+                            bool change=next.Id!=data.Id||next.History!=data.History||next.Updated!=data.Updated||next.QuotaAt!=data.QuotaAt||next.State!=data.State||
                                 next.FirstAt!=data.FirstAt||next.Model!=data.Model||next.Effort!=data.Effort||
                                 next.TurnAt!=data.TurnAt||next.TurnState!=data.TurnState||
-                                next.Primary!=null&&next.Primary.Expired||next.Secondary!=null&&next.Secondary.Expired;
-                            state=page.Update(change?next:null,reveal,ack);data=next;
+                                expired!=wasExpired||secondExpired!=weekExpired;
+                            wasExpired=expired;weekExpired=secondExpired;
+                            object overview=totals.Poll(state.Map("overview"));
+                            state=page.Update(change?next:null,reveal,ack,overview==lastOverview?null:overview,journal.Poll(state.Map("journal")));
+                            lastOverview=overview;data=next;
                         }
                     }
                 }catch(Exception){ /* The independent view remains available. */ }

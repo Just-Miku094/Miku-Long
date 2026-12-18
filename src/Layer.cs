@@ -42,6 +42,10 @@ namespace Longlong {
         internal bool AutoMode{get{return preferNative;}}
         internal bool Attached{get{return attached;}}
         Stats data;
+        readonly LocalTotals totals=new LocalTotals(Source.Home);
+        Obj overviewRequest,journalRequest;
+        readonly JournalPort journal=new JournalPort();
+        object lastOverview;
         internal bool Exit {get;private set;}
         internal bool Failed {get;private set;}
         internal string Failure {get;private set;}
@@ -75,7 +79,11 @@ namespace Longlong {
                 UseLayoutRounding=true,SnapsToDevicePixels=true};
             hwnd=Desktop.Init(window,true);
             HwndSource.FromHwnd(hwnd).AddHook(FocusChanged);
-            window.Deactivated+=delegate { if(open&&!disposed&&!attached)Send(new {command="close"}); };
+            window.Deactivated+=delegate {
+                window.Dispatcher.BeginInvoke(new Action(delegate{
+                    if(!test&&!disposed&&open&&!attached&&Desktop.GetForegroundWindow()==owner)Send(new {command="close"});
+                }));
+            };
             window.Closed+=delegate {if(!disposed)Lost=true;};
             window.Closing+=delegate(object _,System.ComponentModel.CancelEventArgs e){
                 if(!disposed){e.Cancel=true;Exit=true;}
@@ -85,7 +93,7 @@ namespace Longlong {
         IntPtr FocusChanged(IntPtr handle,int msg,IntPtr next,IntPtr arg,ref bool handled){
             if(msg==0x0008&&attached&&open&&!disposed&&next!=hwnd&&!Desktop.IsChild(hwnd,next)){
                 window.Dispatcher.BeginInvoke(new Action(delegate{
-                    if(!disposed&&!Lost&&open&&attached){
+                    if(!disposed&&!Lost&&open&&attached&&Desktop.GetForegroundWindow()==owner){
                         var focus=Desktop.GetFocus();
                         if(focus!=hwnd&&!Desktop.IsChild(hwnd,focus))Send(new {command="close"});
                     }
@@ -138,19 +146,19 @@ namespace Longlong {
             loading=true;
             try {
                 if(!e.IsSuccess||browser.CoreWebView2.Source!="about:blank"){Fail("Local document unavailable "+e.WebErrorStatus+(test?" "+browser.CoreWebView2.Source:""));return;}
-                var css=Asset("Prism.css")+"\n"+Asset("Instrument.css")+"\n"+Asset("Companions.css");
+                var css=Asset("Prism.css")+"\n"+Asset("Instrument.css")+"\n"+Asset("Companions.css")+"\n"+Asset("Center.css")+"\n"+Asset("Overview.css")+"\n"+Asset("Journal.css")+"\n"+Asset("Glass.css");
                 string initial=Json.Dump(test?PanelOptions.Safe(null):PanelOptions.Load());
                 preferNative=Json.Parse(initial).Str("mount")!="follow";
                 var source=Asset("Prism.js")+"("+Json.Dump(css)+","+initial+","+
-                    Json.Dump(data.PublicData())+","+(test?"true":"false")+","+Asset("Companions.js")+","+Asset("catalog.json")+
-                    ","+LocalPage.ArtOptions()+","+Asset("Motion.js")+","+Asset("Actions.js")+","+Asset("frames.json")+","+Asset("Layer.js")+"("+SceneJson()+"))";
+                    Json.Dump(data.DisplayData())+","+(test?"true":"false")+","+Asset("Companions.js")+","+Asset("catalog.json")+
+                    ","+LocalPage.ArtOptions()+","+Asset("Motion.js")+","+Asset("Actions.js")+","+Asset("frames.json")+","+Asset("Center.js")+","+Asset("Overview.js")+","+Asset("Journal.js")+","+Asset("JournalWriter.js")+","+Asset("ModelPlot.js")+","+Asset("lines.json")+","+Asset("Layer.js")+"("+SceneJson()+"))";
                 var result=await browser.CoreWebView2.ExecuteScriptAsync("(function(){try{return ("+source+")}catch(e){return {error:String(e),trace:e.stack}}})()");
                 if(disposed||Failed)return;
                 var status=Json.Parse(result);
                 if(status==null||status.Str("error")!=null||Object.Equals(status.Value("active"),false)){Fail("Scene "+status.Str("error")+" "+status.Str("trace"));return;}
                 loaded=true;loading=false;
                 Mark("Ready",1);
-                Send(new {scene=Json.Parse(SceneJson()),usage=data.PublicData()});
+                Send(new {scene=Json.Parse(SceneJson()),usage=data.DisplayData()});
                 pulse=DateTime.MinValue;
             }catch(Exception ex){Fail("Mount "+ex.GetType().Name+" "+ex.Message);}
         }
@@ -188,6 +196,7 @@ namespace Longlong {
                     Mark("Carry",Object.Equals(report.Value("carry"),true)?1:0);Mark("Falling",(int)report.Number("falling",0));
                 }
                 var state=message.Map("state");if(state==null)return;
+                overviewRequest=state.Map("overview");journalRequest=state.Map("journal");
                 if(state.Map("prefs")!=null){
                     bool native=state.Map("prefs").Str("mount")!="follow";
                     if(native!=preferNative){preferNative=native;rejected=IntPtr.Zero;nextSurfaceCheck=DateTime.MinValue;}
@@ -273,16 +282,21 @@ namespace Longlong {
                 string stamp=SceneJson();
                 if(stamp!=lastBox||show||pendingClose||scene.typing||DateTime.UtcNow>=pulse){
                     bool poll=DateTime.UtcNow>=pulse;
-                    string current=poll?Json.Dump(data.PublicData()):previousUsage;
+                    string current=poll?Json.Dump(data.DisplayData()):previousUsage;
                     bool updated=poll&&current!=previousUsage;
+                    object overview=test?null:totals.Poll(overviewRequest);
                     Send(new {scene=stamp==lastBox?null:Json.Parse(stamp),typed=scene.typing,
-                        usage=updated?data.PublicData():null,command=pendingClose?"close":show?"show":null,inspect=poll});
-                    pendingClose=show=false;
+                        overview=overview==lastOverview?null:overview,journal=test?null:journal.Poll(journalRequest),
+                        usage=updated?data.DisplayData():null,command=pendingClose?"close":show?"show":null,inspect=poll});
+                    lastOverview=overview;pendingClose=show=false;
                     if(poll){pulse=DateTime.UtcNow.AddMilliseconds(800);previousUsage=current;}
                     lastBox=stamp;
                 }
                 return !Failed;
             }catch(Exception ex){Fail("Layout "+ex.GetType().Name+" "+ex.Message);return false;}
+        }
+        internal void Foreground(bool focused){
+            if(!test&&!disposed&&!Lost&&!attached)Desktop.FloatWithOwner(window,owner,focused);
         }
         internal void Hide(){
             active=false;

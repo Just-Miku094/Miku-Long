@@ -15,6 +15,7 @@ namespace Longlong {
         readonly Preferences prefs=Preferences.Load();
         readonly Source source=new Source(Source.Home);
         readonly Views views=new Views();
+        Func<IntPtr> foregroundWindow=Desktop.GetForegroundWindow;
         Composer composer=new Composer();
         readonly WindowMotion motion;
         int geometryEpoch;
@@ -59,7 +60,13 @@ namespace Longlong {
             views.Action("Close").Click+=delegate { HidePop(); };
             views.Action("Dock").Click+=delegate { Dock(!prefs.Top); };
             views.Action("Exit").Click+=delegate { Stop(true); };
-            pop.Deactivated+=delegate { if(pop.IsVisible && !closing) HidePop(); };
+            pop.Deactivated+=delegate {
+                // A native control in the Codex window was activated. External
+                // applications do not dismiss the card.
+                pop.Dispatcher.BeginInvoke(new Action(delegate{
+                    if(!closing&&pop.IsVisible&&foregroundWindow()==target)HidePop();
+                }));
+            };
             pop.PreviewKeyDown+=delegate(object _,KeyEventArgs e){ if(e.Key==Key.Escape) { HidePop();e.Handled=true; } };
             views.Bar.MouseLeftButtonDown+=Press;
             views.Bar.MouseLeftButtonUp+=Release;
@@ -205,10 +212,23 @@ namespace Longlong {
                 }
             }
             bool active=fg==target || ours && (pop.IsVisible || held || menu!=null && menu.IsOpen || layer!=null&&layer.Owns(fg));
-            if(!Desktop.Visible(target) || !active) {
+            bool visible=Desktop.Visible(target);
+            if(visible&&!active&&(pop.IsVisible||layer!=null&&layer.Open&&layer.OnScreen)){
+                // Leave an open card in Codex's z-order. Never float it above
+                // the screenshot application or bring Codex to the foreground.
+                if(layer!=null&&layer.Open)layer.Foreground(false);
+                if(pop.IsVisible){
+                    Desktop.FloatWithOwner(bar,target,false);
+                    Desktop.FloatWithOwner(pop,target,false);
+                }
+                timer.Interval=TimeSpan.FromMilliseconds(180);return;
+            }
+            if(!visible || !active) {
                 HideAll();
                 timer.Interval=TimeSpan.FromMilliseconds(225);return;
             }
+            if(layer!=null)layer.Foreground(true);
+            Desktop.FloatWithOwner(bar,target,true);Desktop.FloatWithOwner(pop,target,true);
             var before=bounds;
             if(!Desktop.Bounds(target,out bounds,out dpi)) {HideAll();return;}
             motion.Sample(bounds,dpi);

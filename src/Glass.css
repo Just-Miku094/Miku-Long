@@ -1,0 +1,130 @@
+/* The outer popover is the only blurred surface. Nested controls use
+   translucent fills and highlights so labels, plots and pets stay sharp. */
+.glassEdge {display:none}
+@media not (forced-colors:active) {
+  :host([data-frost]) {
+    --frost-base:#f7f9fee0;
+    --frost-solid:#f5f8fd;
+    --frost-rim:#6688a841;
+    --frost-top:#ffffffed;
+    --frost-facet:#ffffffbf;
+    --frost-line:#52699322;
+    --frost-shadow:0 18px 50px -17px #26386039,0 5px 16px -8px #2940692e;
+    --frost-card:linear-gradient(128deg,#ffffffa8,#ffffff55 53%,#ffffff78);
+    --frost-spot:color-mix(in srgb,var(--tint) 16%,transparent);
+    --frost-glint:color-mix(in srgb,var(--lit) 27%,transparent);
+    --frost-control:#ffffff7d;
+    --frost-well:#4e658714;
+    --frost-active:linear-gradient(167deg,#fffffff5,#ffffffe3 68%,#f8fbffbc);
+    --frost-pressed:linear-gradient(151deg,color-mix(in srgb,var(--glass) 94%,white),#ffffffc2);
+    --frost-float:inset 0 1px 0 var(--frost-top),inset 1px 0 0 var(--frost-facet),0 3px 8px -4px #1d3b6733;
+    --frost-depth:inset 0 1px 0 var(--frost-facet),0 3px 10px -7px #2239552b;
+  }
+  :host([data-frost][data-dark]) {
+    --frost-base:#0f1119dc;
+    --frost-solid:#11141d;
+    --frost-rim:#d5e2ff2e;
+    --frost-top:#eaf3ff2c;
+    --frost-facet:#eaf4ff0f;
+    --frost-line:#d9e2ff1b;
+    --frost-shadow:0 18px 48px -10px #03081666,0 3px 12px #02061230;
+    --frost-card:linear-gradient(135deg,#fbfdff0f,#f1f5ff06 54%,#e1eeff0b);
+    --frost-spot:color-mix(in srgb,var(--tint) 13%,transparent);
+    --frost-glint:color-mix(in srgb,var(--tint) 9%,transparent);
+    --frost-control:#e0edff0f;
+    --frost-well:#05061340;
+    --frost-active:linear-gradient(159deg,#f7fbff2c,#e3eeff19 65%,#e2f0ff20);
+    --frost-pressed:linear-gradient(145deg,color-mix(in srgb,var(--tint) 23%,transparent),color-mix(in srgb,var(--tint) 12%,transparent));
+    --frost-float:inset 0 1px 0 var(--frost-top),inset 1px 0 0 var(--frost-facet),0 2px 5px #02071327;
+    --frost-depth:inset 0 1px 0 var(--frost-facet),0 3px 10px -7px #03071630;
+  }
+  :host([data-frost]) :is(.overviewDock,.panel,.panel[data-wide],.panel[data-center],.panel[data-overview]) {
+    --line:var(--frost-line);
+    --ov-line:var(--frost-line);
+    --border:var(--frost-line);
+    --hair:var(--frost-line);
+    --ov-muted:var(--frost-control);
+    --base:var(--frost-control);
+    --frost-wash:var(--frost-solid);
+    border:1px solid var(--frost-rim);
+    border-radius:19px;
+    background:
+      radial-gradient(ellipse 88% 69% at 3% -22%,var(--frost-spot),transparent 90%),
+      radial-gradient(ellipse 70% 63% at 99% 116%,var(--frost-glint),transparent 93%),
+      linear-gradient(137deg,var(--frost-facet),transparent 26%,transparent 76%,var(--frost-facet)),
+      var(--frost-wash);
+    box-shadow:inset 0 1px 0 var(--frost-top),inset 1px 0 0 var(--frost-facet),inset -1px -1px 0 var(--frost-facet),var(--frost-shadow);
+  }
+  /* A separate Windows WebView cannot blur the Codex document underneath.
+     It gets the same highlights over an opaque backing. */
+  @supports (backdrop-filter:blur(1px)){
+    :host([data-frost=glass]:not([data-layer])) :is(.overviewDock,.panel) {
+      --frost-wash:var(--frost-base);
+      backdrop-filter:blur(21px) saturate(138%);
+    }
+  }
+  :host([data-frost]) :is(.ovTile,.ovPreview,.ovMainSplit,.ovPage>.ovLimit,.mpChart,.miniGrid,.centerCard,.jGrid>div,.jActivity,.jGateway) {
+    background:var(--frost-card);border-color:var(--frost-line);box-shadow:var(--frost-depth)
+  }
+  :host([data-frost]) :is(.ovTeaser,.centerOverview,.context,.jHero) {
+    background:radial-gradient(ellipse 80% 190% at 0% 12%,color-mix(in srgb,var(--j-tone,var(--tint)) 14%,transparent),transparent 85%),var(--frost-card);
+    border-color:color-mix(in srgb,var(--j-tone,var(--tint)) 27%,var(--frost-line));
+    box-shadow:var(--frost-depth)
+  }
+  :host([data-frost]) :is(.jHero,.ovTeaser) canvas {filter:drop-shadow(0 3px 5px #1727431f)}
+  :host([data-frost]) .jActivity {background:linear-gradient(to top,var(--frost-glint),transparent 60%),var(--frost-card)}
+  :host([data-frost]) :is(.centerHeader,.centerNav) {background:var(--frost-control)}
+  :host([data-frost]) :is(.ovGroup,.tabList,.jDates,.group,.centerChart .group) {
+    background:var(--frost-well);border-color:var(--frost-line);
+    box-shadow:inset 0 1px 2px #0d1c4012,0 1px 0 var(--frost-facet)
+  }
+  :host([data-frost]) .ovGroup:not(.ovScope) {border-radius:18px}
+  :host([data-frost]) .ovGroup:not(.ovScope) button {border-radius:16px}
+  :host([data-frost]) :is(.ovGroup button,.group button,.pageButton)[aria-pressed=true] {
+    background:var(--frost-active);box-shadow:var(--frost-float)
+  }
+  :host([data-frost]) :is(.ovScope button,.pageButton,.centerSeries button)[aria-pressed=true],
+  :host([data-frost]) :is(.mpFocus,button.ovModelLine[aria-pressed=true]) {
+    background:var(--frost-pressed);box-shadow:var(--frost-depth)
+  }
+  :host([data-frost]) :is(.ovProject,.jChoice,.ovExpand,.shapePill,.deskHead .icon:not(.deskX),.openOverview,.petSamples button,.centerSeries button:not([aria-pressed=true])) {
+    background:var(--frost-control);border-color:var(--frost-line);box-shadow:var(--frost-depth)
+  }
+  :host([data-frost]) :is(.jDraft,.palette:not([aria-pressed=true])) {
+    background:var(--frost-control);border-color:var(--frost-line)
+  }
+  :host([data-frost]) :is(.ovProject,.jChoice) option {color:var(--ink);background:var(--frost-solid)}
+  :host([data-frost]) :is(.jPostButton,.ovAux,.jSubtle,.openOverview,.ovExpand,.shapePill,.ovProject,.deskHead .icon,.ovTeaser) {
+    transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease,filter .16s ease
+  }
+  :host([data-frost]) :is(.ovAux,.openOverview,.ovExpand,.shapePill,.deskHead .icon,.ovTeaser,.petSamples button):hover:not(:disabled) {
+    background-color:var(--frost-spot);box-shadow:var(--frost-float);color:var(--brand)
+  }
+  :host([data-frost]) .jPostButton {
+    background:linear-gradient(155deg,#ffffff26,transparent 60%),var(--j-tone);
+    box-shadow:inset 0 1px 1px #ffffff4d,0 3px 10px -5px var(--j-tone);border-radius:12px
+  }
+  :host([data-frost]) .jDraft:focus {border-color:var(--j-tone)}
+  :host([data-frost]) .instrument {background:radial-gradient(ellipse 60% 46% at 48% 58%,var(--frost-spot),transparent)}
+  :host([data-frost]) :is(.jHours i,.jShareRail i,.ovLimit .track i,.ovHeat:not([data-bars]) i[data-used]) {box-shadow:inset 0 1px 0 #fefeff24}
+  :host([data-frost]) :is(.track,.jShareRail) {box-shadow:inset 0 1px 2px #0913281a,0 1px var(--frost-facet)}
+  :host([data-frost]) .jHours span[data-peak] i {background:linear-gradient(175deg,var(--j-tone),color-mix(in srgb,var(--j-tone) 64%,var(--j-mist)))}
+  :host([data-frost]) .ovLimit .track i:not(.metric-low):not(.metric-warn) {background:linear-gradient(90deg,var(--tint),color-mix(in srgb,var(--lit) 54%,var(--tint)))}
+  :host([data-frost]) .ovHeat:not([data-bars]) i {border-radius:4px}
+  :host([data-frost]) .ovHeat:not([data-bars]) i[data-selected] {outline-offset:1px}
+  :host([data-frost]) .glassEdge {
+    display:block;position:absolute;top:0;left:0;width:100%;height:5px;z-index:3;pointer-events:none;
+    overflow:hidden;mask-image:linear-gradient(90deg,transparent 2%,#000 12%,#000 88%,transparent 98%);
+    background:linear-gradient(90deg,transparent,var(--frost-top) 28%,transparent 56%,var(--frost-facet),transparent) 0 0/100% 1px no-repeat
+  }
+  :host([data-frost]) .glassEdge span {display:none}
+  @media (prefers-reduced-motion:no-preference) and (hover:hover) {
+    :host([data-frost=glass]) .glassEdge span {
+      display:block;position:absolute;inset:0 auto auto 0;width:36%;height:2px;border-radius:100%;opacity:0;
+      background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--lit) 65%,white),white 52%,var(--lit),transparent);
+      box-shadow:0 1px 5px var(--frost-spot);transition:transform .3s cubic-bezier(.2,.82,.27,1),opacity .34s ease
+    }
+    :host([data-frost=glass]) :is(.panel,.overviewDock):hover>.glassEdge span {opacity:.62}
+  }
+  :host([data-frost]) .ovTile:nth-child(3) {background:linear-gradient(135deg,var(--frost-spot),transparent 120%),var(--frost-card)}
+}

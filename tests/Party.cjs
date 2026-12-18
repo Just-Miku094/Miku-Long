@@ -147,6 +147,17 @@ const stack=[1,3,0,-1],free=[-1,-1,-1,-1],spot=x=>[x,x,x,x]
   // Capture gift, palms and receiving pose in both directions. No placement
   // write, badge or bubble is required for a voluntary exchange.
   const present=page.locator('.petPresent')
+  // createImageBitmap runs on real time even while the page clock is
+  // paused. Wait for the requested pixels without advancing the exchange.
+  async function decoded(predicate){
+    const until=Date.now()+2500
+    let c=await read()
+    while(!predicate(c)&&Date.now()<until){
+      await page.waitForTimeout(20)
+      c=await read()
+    }
+    return c
+  }
   const snapshots=new Set()
   for(const [i,seed] of [[0,0],[1,.26],[2,.51],[3,.78]]){
     const j=(i+1)%4,mask=(1<<i)|(1<<j)
@@ -157,16 +168,18 @@ const stack=[1,3,0,-1],free=[-1,-1,-1,-1],spot=x=>[x,x,x,x]
     check(c.exchange,'two neighbours arrange a visit '+i)
     same(c.exchange,[i,j],'right pair, sender and recipient '+i)
     const start=c.members.map(m=>m.bounds)
-    await step(1100);await page.waitForTimeout(85)
-    c=await read()
-    check(c.members.every(m=>m.shown?.includes('-social')&&m.pose==='exchange'),'loaded social artwork '+i)
+    await step(1100)
+    const showing=c=>c.members.every(m=>m.shown?.includes('-social')&&m.pose==='exchange')
+    c=await decoded(showing)
+    check(showing(c),'loaded social artwork '+i)
     check(await present.isVisible(),'gift is visible')
     snapshots.add(await present.evaluate(a=>a.toDataURL()))
     check(await present.evaluate(a=>getComputedStyle(a).pointerEvents==='none'),'decorative gift lets clicks pass through')
     check(c.members.every((h,n)=>Math.abs(h.bounds.x-start[n].x)<1),'no teleport during exchange')
     same((await state()).changed,false,'a voluntary exchange never writes preferences or homes')
-    await step(950);await page.waitForTimeout(50)
-    check((await read()).members.some(m=>m.shown.endsWith('social6')),'present hugged '+i)
+    await step(950)
+    const hugged=c=>c.members.some(m=>m.shown?.endsWith('social6'))
+    check(hugged(await decoded(hugged)),'present hugged '+i)
     await step(1220)
     check(!(await read()).exchange&&!await present.isVisible(),'gift cleared and both controls released')
   }

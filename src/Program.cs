@@ -14,8 +14,8 @@ using Obj=System.Collections.Generic.Dictionary<string,object>;
 [assembly: AssemblyTitle("Miku-Long · Token 计数器")]
 [assembly: AssemblyCompany("Miku-Long")]
 [assembly: AssemblyProduct("Miku-Long")]
-[assembly: AssemblyVersion("2.12.0.0")]
-[assembly: AssemblyFileVersion("2.12.0.0")]
+[assembly: AssemblyVersion("2.15.0.0")]
+[assembly: AssemblyFileVersion("2.15.0.0")]
 
 namespace Longlong {
     internal static class Program {
@@ -59,10 +59,21 @@ namespace Longlong {
         static object Error(object id,int code,string message) {return new {jsonrpc="2.0",id=id,error=new {code=code,message=message}};}
         static object Tools() {
             var schema=new {type="object",properties=new {},additionalProperties=false};
+            var entry=new {
+                type="object",additionalProperties=false,required=new[]{"actor","topic","text"},
+                properties=new {
+                    actor=new {type="string",@enum=JournalBook.Actors.Keys.ToArray()},
+                    topic=new {type="string",@enum=JournalBook.Topics.Keys.ToArray(),
+                        description="any or rest = no placeholders. Use calls {count}, output {output}, messages {msgs}, agents {agents}, streak {days}, peak {hour} or {peak}, cache {cache} or {cached}. Include at least one slot for a metric."},
+                    text=new {type="string",minLength=1,maxLength=96,description="One short plain-text line. Leave placeholders literal. No personal data or links."}
+                }
+            };
             return new {tools=new object[]{
                 new {name="current_usage",description="Read the selected local Codex desktop conversation's token counts, approximate output speed and last observed quota. No conversation text.",inputSchema=schema,
                     annotations=new {readOnlyHint=true,openWorldHint=false}},
                 new {name="show_meter",description="Open the local Windows token meter over the active Codex window when requested.",inputSchema=schema,
+                    annotations=new {readOnlyHint=false,destructiveHint=false,idempotentHint=true,openWorldHint=false}},
+                new {name="add_journal_line",description="Only when the user asks to add a Miku-Long daily journal quote, append a reusable companion line to their local library. No network call, model request, chat read or overwrite.",inputSchema=entry,
                     annotations=new {readOnlyHint=false,destructiveHint=false,idempotentHint=true,openWorldHint=false}}
             }};
         }
@@ -90,13 +101,22 @@ namespace Longlong {
                         if(method=="initialize") {
                             string v=p.Str("protocolVersion");
                             if(v!="2025-11-25" && v!="2025-06-18" && v!="2025-03-26" && v!="2024-11-05") v="2025-06-18";
-                            result=Response(id,new {protocolVersion=v,capabilities=new {tools=new {}},serverInfo=new {name="longlong-meter",version="2.12.0"}});
+                            result=Response(id,new {protocolVersion=v,capabilities=new {tools=new {}},serverInfo=new {name="longlong-meter",version="2.15.0"}});
                         } else if(method=="ping") result=Response(id,new {});
                         else if(method=="tools/list") result=Response(id,Tools());
                         else if(method=="tools/call") {
                             string name=p.Str("name"),text;
                             if(name=="current_usage") text=Json.Dump(src.Get().PublicData());
                             else if(name=="show_meter") text=Launch(true);
+                            else if(name=="add_journal_line") {
+                                var args=p.Map("arguments");
+                                string code=args!=null&&args.Count==3?
+                                    new JournalBook().Append(args.Str("actor"),args.Str("topic"),args.Str("text")):"invalid";
+                                bool ok=code=="saved"||code=="duplicate";
+                                text=Json.Dump(new {ok=ok,code=code});
+                                output.WriteLine(Json.Dump(Response(id,new {isError=!ok,content=new[]{new {type="text",text=text}}})));
+                                continue;
+                            }
                             else {output.WriteLine(Json.Dump(Error(id,-32602,"Unknown tool")));continue;}
                             result=Response(id,new {content=new[]{new {type="text",text=text}}});
                         } else result=Error(id,-32601,"Method not found");
@@ -121,6 +141,11 @@ namespace Longlong {
         [STAThread]
         static int Main(string[] args) {
             try {
+                if(args.Length>0&&args[0]=="--journal-add"){
+                    string code=args.Length==4?new JournalBook().Append(args[1],args[2],args[3]):"invalid";
+                    bool ok=code=="saved"||code=="duplicate";
+                    Print(new {ok=ok,code=code});return ok?0:2;
+                }
                 if(args.Contains("--mcp")) return Stdio();
                 if(args.Length==1&&args[0]=="--check-desktop"){Print(DesktopEntry.Check());return 0;}
                 if(args.Length==1&&args[0]=="--embedded-status"){

@@ -19,7 +19,20 @@ namespace Longlong {
         }
         void Test() {
             Assert(Json.Parse(Json.Dump(PanelOptions.Safe(null))).Str("mount")=="native","prefer in-window mode by default");
+            Assert(Json.Parse(Json.Dump(PanelOptions.Safe(null))).Number("centerWidth")==432,"default drawer width");
+            Assert(Object.Equals(Json.Parse(Json.Dump(PanelOptions.Safe(null))).Value("dashboard"),true),"existing profiles default to the home overview");
+            Assert(Object.Equals(Json.Parse(Json.Dump(PanelOptions.Safe(Json.Parse("{\"dashboard\":false}")))).Value("dashboard"),false),"remember a hidden home overview");
+            Assert(Json.Parse(Json.Dump(PanelOptions.Safe(Json.Parse("{\"centerWidth\":560}")))).Number("centerWidth")==560,"save drawer width");
+            Assert(Json.Parse(Json.Dump(PanelOptions.Safe(Json.Parse("{\"centerWidth\":9999}")))).Number("centerWidth")==432,"reject invalid drawer width");
             Assert(Json.Parse(Json.Dump(PanelOptions.Safe(Json.Parse("{\"mount\":\"follow\"}")))).Str("mount")=="follow","remember the user's fallback mode");
+            var scope=Json.Parse(Json.Dump(PanelOptions.Safe(Json.Parse("{\"homeNet\":true,\"homeArchived\":false,\"homeTwin\":false}"))));
+            Assert(Object.Equals(scope.Value("homeArchived"),false)&&Object.Equals(scope.Value("homeNet"),true)&&Object.Equals(scope.Value("homeTwin"),false),"home summary preferences round trip");
+            var editor=Json.Parse(Json.Dump(PanelOptions.Safe(Json.Parse("{\"journalMode\":\"follow\",\"journalFollow\":\"first/m\",\"journalModel\":\"other/m\"}"))));
+            Assert(editor.Str("journalMode")=="follow"&&editor.Str("journalFollow")=="first/m"&&editor.Str("journalModel")=="other/m","separate fixed and follow choices");
+            var local=Json.Parse(Json.Dump(PanelOptions.Safe(Json.Parse("{\"journalMode\":\"auto\",\"journalModel\":\"http://bad\"}"))));
+            Assert(local.Str("journalMode")=="local"&&local.Str("journalModel")=="","no default external route");
+            Assert(Json.Parse(Json.Dump(PanelOptions.Safe(null))).Str("material")=="auto"&&
+                Json.Parse(Json.Dump(PanelOptions.Safe(Json.Parse("{\"material\":\"glass\"}")))).Str("material")=="glass","glass can be selected without changing the palette");
             int sheets=0;
             var assembly=System.Reflection.Assembly.GetExecutingAssembly();
             foreach(var resource in assembly.GetManifestResourceNames()) {
@@ -76,6 +89,16 @@ namespace Longlong {
             Assert(pop.IsVisible && pop.IsActive && bar.IsVisible,"open details");
             Assert(views.Action("Dock").ActualWidth>65 && views.Action("Exit").ActualWidth>54,"footer actions are visible");
             Assert(((TextBlock)views.Panel.FindName("ContextPct")).Text=="52%","live panel bound to stats");
+            // A different foreground application must not dismiss the details.
+            var ownerHandle=target;
+            // The invisible test window can be active within WPF without
+            // receiving the system foreground while the user works elsewhere.
+            foregroundWindow=delegate{return host.IsActive?ownerHandle:popId;};
+            target=IntPtr.Zero;
+            host.Activate();Pump();
+            Assert(host.IsActive&&pop.IsVisible&&!pop.IsActive,"switching applications leaves the panel open");
+            target=ownerHandle;
+            pop.Activate();Pump();
             host.Activate();Pump();
             Assert(!pop.IsVisible && bar.IsVisible && host.IsActive,"outside activation collapses details and keeps bar");
             ShowPop();Pump();

@@ -27,7 +27,7 @@ createInterface({input:p.stdout}).on('line',line=>{
   } else if(r.id===2) {
     if(r.error) return end(false,JSON.stringify(r.error))
     const item=r.result.data.find(s=>s.name.includes('longlong_meter'))
-    if(item && item.tools?.current_usage && item.tools?.show_meter) {
+    if(item && item.tools?.current_usage && item.tools?.show_meter && item.tools?.add_journal_line) {
       server=item.name
       send('thread/start',4,{ephemeral:true,cwd:path.dirname(home),approvalPolicy:'never',sandbox:'read-only'})
       return
@@ -41,7 +41,7 @@ createInterface({input:p.stdout}).on('line',line=>{
     if(r.error) return end(false,JSON.stringify(r.error))
     if(r.result?.isError || !r.result?.content?.[0]?.text) return end(false,'Meter did not return a result')
     const decoded=JSON.parse(r.result.content[0].text)
-    return end(decoded.selection==='none','Both tools registered, current_usage returned an empty state on a fresh profile: '+decoded.selection)
+    return end(decoded.selection==='none','All three tools registered, current_usage returned an empty state on a fresh profile: '+decoded.selection)
   } else if(r.id===1 && r.error) end(false,JSON.stringify(r.error))
 })
 send('initialize',1,{clientInfo:{name:'meter-test',version:'1.0.0'},capabilities:{experimentalApi:true}})

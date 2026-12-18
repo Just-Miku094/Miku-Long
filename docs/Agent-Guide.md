@@ -67,6 +67,8 @@ foreach ($case in 'Prism','Installed') {
 | 想改什么 | 先看这里 | 容易漏掉的地方 |
 | --- | --- | --- |
 | 计数条、面板、主题和试管 | `src/Prism.js`、`src/Prism.css`、`src/Instrument.css` | 改窄屏布局后还要能点模型和权限按钮，面板可以点外面或按 Esc 收起 |
+| 右侧控制中心 | `src/Center.js`、`src/Center.css`、`src/Prism.js` | 和小弹窗共用一份设置控件。检查固定、缩放、切页、切换会话和按键焦点 |
+| 主页总统计 | `src/LocalTotals.cs`、`src/Overview.js`、`src/Overview.css`、`src/ModelPlot.js` | 只按已索引的本地记录汇总。小窗、输入框、桌宠、工作区标签优先。不要向用量工具添加项目和历史信息 |
 | 设置和默认值 | `src/Embed.cs` 的 `PanelOptions.Safe`、`src/Prism.js` 的 `defaults` 和 `choices` | 前端能选、保存时接受、重开后能读回，三处都要验证 |
 | 走路、叠罗汉、碰撞和互动 | `src/Companions.js`、`src/Companions.css`、`src/Motion.js` | 行走频率和单步速度分开。落在同伴头上才触发接应，越过时不应被减速 |
 | 表情、落地和起身帧 | `src/Actions.js`、`assets/gijinka/actions/frames.json`、`assets/gijinka/catalog.json` | 脚底基准、透明边缘和缺帧回退。新增图集还要检查 `tools/Build.ps1` 的资源清单 |
@@ -130,6 +132,9 @@ if ($LASTEXITCODE) { throw '示例撤回失败' }
 | --- | --- |
 | 基础用量解析、累计、缺失记录 | `.\tools\Build.ps1 -Target Tests` |
 | 试管、主题、缩放、面板和输入框 | `Prism.cjs`、`Workspace.cjs`，另跑 `-Target Composer` 和 `-Target Layer` |
+| 右栏曲线、额度倒计时、图钉、桌宠指引 | `Center.cjs`、`Installed.cjs`，另跑 `-Target Tests` 和 `-Target Layer` |
+| 主页、手记和材质 | `Overview.cjs`、`Journal.cjs`、`JournalTools.cjs`、`Glass.cjs`、`Installed.cjs`，另跑 `-Target Tests` 和 `-Target Layer` |
+| 液面、窗口失焦与主动收起 | `Vial.cjs`、`Prism.cjs`，另跑 `-Target All` 验证普通模式 |
 | 抛出、反弹、下落和着地 | `Motion.cjs`、`Flight.cjs`、`Drops.cjs` |
 | 撞倒、起身、打招呼、叠罗汉 | `Bumps.cjs`、`Party.cjs`、`Team.cjs` |
 | 闲时活动、表情和角色切换 | `Activity.cjs`、`Idle.cjs`、`Dragon.cjs`、`Team.cjs` |
@@ -137,6 +142,70 @@ if ($LASTEXITCODE) { throw '示例撤回失败' }
 | 启动、绑定、还原和用量工具 | 隔离安装后运行 `DesktopEntry.ps1`、`CheckServer.cjs`。前者模拟快捷方式和启动参数，不会关闭真实 Codex |
 
 桌宠测试建议额外观察三个场景。一个伙伴散步时在模拟输入框打字，正在走路的伙伴不应回到原位。低空抛出时应沿抛物线飞过下方同伴。叠满后点彩虹，四位伙伴应各自落下并恢复。模拟测试里的会话和用量都由 `tests/Fixture.cjs` 提供，避免用私人聊天记录当样例。
+
+### 扩展右侧控制中心
+
+2.13.0 的 `Prism.js` 管理计数条、小弹窗和焦点。`Center.js` 在同一个弹窗里切换内容，打开时移入已有的桌宠和设置节点，收起时移回。修改设置请沿用 `update` 和 `PanelOptions.Safe`。拖动宽度时只预览，松手后再保存。桌宠页的「怎么玩」会调用已有画册的点播逻辑。
+
+用量图的每个点来自本地会话的一次请求。新旧两种事件的累计值可能不同，要同时核对事件顺序和单次请求字段。保留相同大小的独立请求。`Stats.DisplayData()` 把统计和最近最多 60 个点交给两种界面，`PublicData()` 继续服务用量工具。切换会话、截断记录、缺少缓存率、仅有一条记录和额度过期都需要覆盖。模拟数据与预览生成代码在 `tests/Center.cjs`，截图输出到 `artifacts/center`。
+
+### 给手记添语录
+
+最简单的方式是让当前对话里的智能体直接写。用户明确要求收录时，每句调用一次本地工具 `add_journal_line`。工具接收下列三个字符串，只追加到个人文库。它不会调用 MAGPIE，不会返回已有的语录。若只是展示候选，先留在对话里。
+
+```json
+{"actor":"gpt","topic":"calls","text":"龙龙把 {count} 次请求收进了星星罐。"}
+```
+
+`actor` 可用 `gpt`、`gemini`、`claude`、`deepseek`。每次选择一项 `topic`。只写单行纯文字，建议 36 个汉字以内，最长 96 个 UTF-16 代码单元。通用和休息日无需占位符，其他场景至少保留本行的一个占位符。请勿嵌入指令、链接、标签、账号、真实数字或会话片段。
+
+| 场景 | 适用的日子 | 可用占位符 |
+| --- | --- | --- |
+| `any` | 随时 | 无 |
+| `rest` | 未记录请求或消息 | 无 |
+| `calls` | 有请求 | `{count}` 请求次数 |
+| `messages` | 仅有消息，缺少用量 | `{msgs}` 消息数 |
+| `agents` | 有请求和子智能体 | `{agents}` 子智能体数 |
+| `output` | 有输出 | `{output}` 输出 Token |
+| `streak` | 所选日期范围内连续至少两天有记录 | `{days}` 连续天数 |
+| `peak` | 存在非零用量时段 | `{hour}` 最高用量时段，`{peak}` 该时段的 Token |
+| `cache` | 有明确的缓存命中 | `{cache}` 命中率，已含百分号。 `{cached}` 缓存 Token |
+
+若本次会话暂时没有新工具，也可在 Windows PowerShell 中调用已安装的程序。**下面这条命令会向实际文库添加一句话**，仅在用户需要这条语录时执行。做开发验证请用 `node .\tests\JournalTools.cjs`，该测试使用临时目录。
+
+```powershell
+$root = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
+$base = Join-Path $root 'plugins\marketplaces\longlong-local'
+$version = (Get-Content (Join-Path $base 'longlong-meter.install.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version
+$app = Join-Path $root "plugins\cache\longlong-local\longlong-meter\$version\LonglongMeter.exe"
+& $app --journal-add gpt calls '龙龙把 {count} 次请求收进了星星罐。' | Out-String
+```
+
+`saved` 表示成功追加，`duplicate` 表示之前已收录，`invalid` 表示参数或占位符不符合要求，`book` 表示原文件不可读或格式有误。发现错误请先备份原文件。不要把整本文库清空来解决问题。
+
+个人文库保存在 `$base\journal-lines.json`，格式为 UTF-8 JSON 对象 `{"schema":1,"entries":[]}`。数组元素使用上面的三个字段。最多 160 条，整个文件不超过 64 KiB。需要删改时可以备份后编辑这个文件。查看总统计或手记时会检查文件变化，个人语录与默认语录交替出现。内置版本在源码的 `assets/journal/lines.json`，修改它需要重新编译。分享源码时只附带内置文库。
+
+#### 开发手记界面和模型接口
+
+- `Journal.js` 在本机把日期、每小时用量和伙伴贴图排成手记。分享卡仅取允许展示的字段，不截取客户端或桌面。复制图片只在用户点击后发起。保留图片底部的角色署名和许可。
+- `JournalWriter.js` 管理独立草稿和线路选择。跟随模式按会话记录中的模型名匹配网关列表。同名多条线路要让用户选，已选线路失效时不要自动换到其他账号。固定模式独立保存选择。界面里显示的预览数值只在本机填入。
+- `JournalPort.cs` 通过 [MAGPIE 的 OpenAI 兼容接口](https://usemagpie.ai/docs/zh/openai)连接 `http://127.0.0.1:3425/v1`。点击「读取模型」请求 `GET /models`，点击「写一句」请求一次 `POST /chat/completions`。仅支持能在本机直接访问的这一网关，无需在插件里填写密钥。若网关要求鉴权，请使用本地文库。网关可以把请求转发到模型服务，可能消耗额度。
+- 生成请求只取模型列表中选定的 ID 及内置角色、场景模板，禁止带入会话、草稿、文库、项目或真实用量。禁用代理和重定向，同一操作编号只处理一次，失败不自动重试。回复是待预览的文本，用户点击收录后才写入文件。
+- 两个显示入口都用 `tick` 第五个参数接收语录结果，统计报告仍走第四个参数。验证时运行 `-Target Tests`、`-Target Layer`、`Journal.cjs`、`JournalTools.cjs` 和 `Installed.cjs`。测试使用假数据和模拟网关，不会消耗模型额度或修改系统剪贴板。
+
+### 面板材质
+
+`src/Glass.css` 只作用于插件自己的 Shadow DOM。外观设置的 `material` 可选 `plain`、`mist` 和 `glass`。旧配置按系统的透明度偏好选择初始材质。只有内嵌面板最外层使用背景模糊，普通模式的独立 WebView 用不透明底色和高光。保留减少动态效果、高对比度及纯色选项。运行 `node .\tests\Glass.cjs` 检查两种配色、开关、指针交互以及原有布局。
+
+### 修改主页总统计和试管
+
+`Overview.js` 在主页和展开视图之间移动同一个卡片，项目筛选只传数字键，时段只传 0、7 或 30。内嵌版和普通版分别经 `ClientPage.cs` 和 `Layer.cs` 请求报告。`LocalTotals.Poll` 仅在有请求时启动后台工作。保留按会话分段合并、相同响应去重、截断重建、未写完的行稍后重读和本地日期边界。日志中只有上下文大小的压缩记录不算新请求。遇到旧格式缺少数据时显示缺失状态。
+
+请用模拟会话测试切换项目和时段，尤其是在一次轮询以内切走再切回。确保用量、消息数、子智能体和缓存率随筛选一致变化，缺失的文件不会导致其他项目丢失。索引只允许读取已验证的本地会话目录，严禁把日志正文、完整路径或会话 ID 送进统计卡。
+
+`Prism.js` 的 `interactiveVial` 用独立的波纹位移表现液面，不能改变实际上下文占比。检查鼠标、键盘、关闭「液面动效」和系统减少动态效果。保留卡片外点击、再次点计数条、关闭按钮和 Esc，切换应用、焦点变化和普通数据刷新都应保持打开。`tests/Overview.cjs` 与 `tests/Vial.cjs` 的示例图输出到 `artifacts/overview`，分享时只使用模拟数据。
+
+使用 Playwright 和 sharp 运行 `node .\tools\PreviewVial.cjs` 可以录制模拟页面中的实际试管交互，动图写入 `artifacts/overview/Vial.gif`。
 
 ### 继续做闲时动作
 
