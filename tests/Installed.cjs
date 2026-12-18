@@ -123,6 +123,25 @@ const source=text['Prism.js'].trim()+'('+[JSON.stringify(css),JSON.stringify({pe
   await p.keyboard.press('Escape')
   assert(!(await p.evaluate(()=>globalThis.__longlongCodexPrism_2.status().open)))
   console.log('PASS embedded control center, overview, quota, pet replay, signature and intentional dismissal')
+  await p.evaluate(()=>{
+    const root=document.querySelector('[data-codex-composer-root]')
+    root.dataset.composerPlacement='home'
+    root.classList.add('home-composer-anchor')
+    globalThis.__longlongCodexPrism_2.tick({selection:'none',thread_suffix:''})
+  })
+  await step(90)
+  assert.equal(await p.locator('.home-composer-anchor > [data-longlong-home]').count(),1)
+  assert(await p.locator('.overviewDock').isVisible())
+  const removed=await p.evaluate(async()=>{
+    const root=document.querySelector('[data-codex-composer-root]')
+    root.dataset.composerPlacement='thread'
+    await Promise.resolve()
+    return !root.querySelector('[data-longlong-home]')&&!globalThis.__longlongCodexPrism_2.status().overview
+  })
+  assert(removed,'the packaged renderer releases home before a frame or a fresh usage sample')
+  await step(300)
+  assert.equal(await p.locator('[data-longlong-home]').count(),0)
+  console.log('PASS packaged landing card leaves before the next frame, even with stale home classes')
   const count=await p.evaluate(async({code,sprites,images,catalog})=>{
     const create=(0,eval)(code),photos=new Map()
     const cache=create(sprites,catalog,k=>createImageBitmap(new Blob([Uint8Array.fromBase64(images[k])],{type:'image/webp'})),photos)

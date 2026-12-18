@@ -258,6 +258,8 @@ namespace Longlong {
         }
         internal bool Present(IntPtr handle,Desktop.RECT box,double dpi,SceneBox position,Stats usage,bool night,bool reveal){
             if(disposed||Failed||Lost||position==null)return false;
+            // Route changes must not queue behind the ordinary 800 ms usage pulse.
+            if(data!=null&&(usage.Mode!=data.Mode||usage.Id!=data.Id))pulse=DateTime.MinValue;
             owner=handle;active=true;dark=night;scene=position;data=usage;
             if(reveal)show=true;
             if(!starting){Boot();return false;}

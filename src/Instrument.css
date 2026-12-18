@@ -126,6 +126,7 @@
 .deck .part2{background:var(--waterLight)}
 .marker {position:absolute;top:0;bottom:0;width:1px;background:#e3a236bf;z-index:4}
 .legend,.legendItem {display:flex;align-items:center;gap:10px;color:var(--sub);font-size:11.4px;white-space:nowrap}
+.legend {min-height:1.45em}
 .legendItem {gap:4px}
 .legendItem i {width:6.5px;height:6.5px}
 .exactLeft {margin-left:auto;font-size:11.4px;overflow:hidden;text-overflow:ellipsis}
@@ -165,7 +166,7 @@
   .readings{padding:0 12px}
   .glassTube{left:5px;width:39px}.tickMark{left:49px;font-size:9px}
   .gaugeRate{font-size:10px}.inlineValue .unit{font-size:10px}.miniCell{padding-inline:6px}
-  .exactLeft{display:none}.headline strong{font-size:22px}.countMono{font-size:11.8px}
+  .legend:has(.legendItem:not([hidden])) .exactLeft{display:none}.headline strong{font-size:22px}.countMono{font-size:11.8px}
   .quotaRow{grid-template-columns:43px 1fr 40px 102px;gap:4px}.quotaRow .micro{font-size:10.5px}
   .miniCell:last-child .unit{display:none}
 }

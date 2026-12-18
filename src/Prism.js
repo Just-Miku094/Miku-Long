@@ -426,9 +426,9 @@
     });
   }
   lightRim(panel);
-  const overview=createOverview({shadow,panel,layer,el,attr,button,listen,icon,report,schedule,num,pct,short,time,windowName,humanModel,
+  const overview=createOverview({shadow,panel,layer,el,attr,css,button,listen,icon,report,schedule,num,pct,short,time,windowName,humanModel,
     update,lightRim,createJournal,createWriter,createModelPlot,lines,sticker:(canvas,key)=>companions?.sticker(canvas,key),
-    prefs:()=>prefs,data:()=>data,expand:()=>show('overview'),close:()=>close(true),back:()=>show('center'),
+    prefs:()=>prefs,data:()=>data,expand:()=>show('overview'),close:()=>close(true),dismiss:()=>close(false),back:()=>show('center'),
     floor:()=>companions?.floor()});
   center=createCenter({panel,options,petOptions,layer,el,attr,button,listen,icon,defaults,overview:()=>show('overview'),
     num,pct,short,time,tone,humanModel,windowName,update,prefs:()=>prefs,data:()=>data,
@@ -516,9 +516,12 @@
     const dark=prefs.theme==='auto'?system:prefs.theme==='dark';
     const current=prefs.hue+dark+prefs.motion+prefs.material;
     if(lastPalette===current)return;
-    lastPalette=current;host.dataset.theme=prefs.hue;host.toggleAttribute('data-dark',dark);host.toggleAttribute('data-still',!prefs.motion);
-    if(prefs.material==='plain')host.removeAttribute('data-frost');
-    else host.dataset.frost=prefs.material;
+    lastPalette=current;
+    for(const target of overview.homeHost?[host,overview.homeHost]:[host]){
+      target.dataset.theme=prefs.hue;target.toggleAttribute('data-dark',dark);target.toggleAttribute('data-still',!prefs.motion);
+      if(prefs.material==='plain')target.removeAttribute('data-frost');
+      else target.dataset.frost=prefs.material;
+    }
     companions?.theme(dark);
   }
   function refresh(force=false) {
@@ -575,17 +578,19 @@
     const b=strip.getBoundingClientRect(),W=innerWidth,H=innerHeight;
     const above=b.top-14,below=H-b.bottom-14,up=above>=below;
     panel.style.maxHeight=Math.max(110,Math.max(above,below)-3)+'px';
-    const pb=panel.getBoundingClientRect();
-    const x=Math.max(8,Math.min(W-pb.width-8,b.left+(b.width-pb.width)/2));
-    const y=Math.max(8,up?b.top-pb.height-7:b.bottom+7);
+    // The opening transform scales the painted box for 200 ms. Anchor to
+    // the layout box so a later usage sample cannot correct that scale.
+    const width=panel.offsetWidth,height=panel.offsetHeight;
+    const x=Math.max(8,Math.min(W-width-8,b.left+(b.width-width)/2));
+    const y=Math.max(8,up?b.top-height-7:b.bottom+7);
     panel.style.left=Math.round(x)+'px';panel.style.top=Math.round(y)+'px';
     panel.style.transformOrigin=up?'center bottom':'center top';
   }
-  function show(config=false,page='trend',pinned=false){
+  function show(config=false,page='trend',pinned=false,fromCenter=center.active){
     if(!host.isConnected||exit)return;
     if(!open)lastInput=document.activeElement===host?strip:document.activeElement;
     const side=config==='center';
-    overview.mode(config==='overview',center.active);
+    overview.mode(config==='overview',fromCenter);
     if(side)center.show(page,pinned);else center.hide();
     open=true;settings=side?page==='pets'||page==='settings':!!config&&!overview.expanded;
     petPage=(side?page==='pets':config==='pets')&&!!companions;
@@ -623,7 +628,7 @@
       return;
     }
     if(center.pinned&&!e.composedPath().includes(host))return;
-    if(e.key==='Escape'&&(open||e.composedPath().includes(host))){
+    if(e.key==='Escape'&&(open||e.composedPath().includes(host)||e.composedPath().includes(overview.homeHost))){
       if(overview.escape(e)){e.preventDefault();e.stopImmediatePropagation();return}
       if(open){e.preventDefault();e.stopImmediatePropagation();close(true)}
     }
@@ -674,11 +679,11 @@
         'max-width':top?'60vw':'100%','margin':own?'0 auto 7px':'0','align-self':'center'});
       host.dataset.placement=kind;
       if(host.parentNode!==parent) {
-        const was=open,previous=center.active?center.page:null,pinned=center.pinned,total=overview.expanded;
+        const was=open,previous=center.active?center.page:null,pinned=center.pinned,total=overview.expanded,source=overview.fromCenter;
         const typing=pinned&&document.activeElement===editor;
         if(was)close(false);
         parent.insertBefore(host,before);
-        if(was)show(total?'overview':previous?'center':petPage?'pets':settings,previous,pinned);
+        if(was)show(total?'overview':previous?'center':petPage?'pets':settings,previous,pinned,source);
         if(typing&&editor.isConnected)editor.focus({preventScroll:true});
       }
     }
@@ -763,7 +768,7 @@
     lastUpdate=Date.now();
     if(saved===revision)changed=false;
     if(exit)return status();
-    if(payload)data=unpack(payload);
+    if(payload){data=unpack(payload);overview.checkRoute()}
     if(!host.isConnected||!editor?.isConnected)layout();
     else if(!open&&(payload||overview.request()))schedule();
     if(payload)refresh();

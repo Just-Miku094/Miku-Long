@@ -81,8 +81,9 @@ namespace Longlong {
             return new Anchor {Kind="compact",Center=w>620?w*0.55:w/2,Width=82,Y=5,Height=25};
         }
     }
-    // Screen geometry only. Values are DIPs relative to the Codex client.
+    // Geometry in DIPs and a coarse page hint. No page contents or identifiers.
     internal sealed class SceneBox {
+        public string page{get;set;}
         public double x{get;set;} public double y{get;set;} public double w{get;set;} public double h{get;set;}
         public double floor{get;set;} public double center{get;set;} public double gap{get;set;} public double row{get;set;}
         public double zoom{get;set;} public double left{get;set;} public double top{get;set;} public double right{get;set;}

@@ -77,7 +77,15 @@ namespace Longlong {
                 try{
                     string line;
                     while((line=Console.ReadLine())=="move"){
-                        hostWin.Dispatcher.Invoke(new Action(delegate{hostWin.Left+=73;hostWin.Top+=24;}));
+                        hostWin.Dispatcher.Invoke(new Action(delegate{
+                            // Move only the fixture host, in one native operation.
+                            // Separate WPF Left and Top writes can publish an
+                            // intermediate position to the other process.
+                            var handle=new System.Windows.Interop.WindowInteropHelper(hostWin).Handle;
+                            Desktop.RECT bounds;double dpi;
+                            if(!Desktop.Bounds(handle,out bounds,out dpi))throw new InvalidOperationException("Fixture window missing");
+                            Desktop.Move(handle,bounds,dpi,72,24,hostWin.ActualWidth,hostWin.ActualHeight);
+                        }));
                         Console.WriteLine("moved");Console.Out.Flush();
                     }
                 }finally{hostWin.Dispatcher.BeginInvoke(new Action(delegate{hostWin.Close();}));}
@@ -125,7 +133,10 @@ namespace Longlong {
                 Assert(await proc.StandardOutput.ReadLineAsync()=="moved","native movement completed");
                 await Task.Delay(80);
                 Desktop.RECT moved;double d;
-                Assert(Desktop.Bounds(parent,out moved,out d)&&Desktop.GetWindowRect(hwnd,out second)&&second.L-first.L==moved.L-client.L&&second.T-first.T==moved.T-client.T&&moved.L!=client.L,"host moves the plugin in lockstep without a timer");
+                Assert(Desktop.Bounds(parent,out moved,out d),"read host after movement");
+                Assert(Desktop.GetWindowRect(hwnd,out second),"read child after movement");
+                Console.WriteLine("Fixture DPI "+dpi+" host "+client.L+","+client.T+" -> "+moved.L+","+moved.T+" child "+first.L+","+first.T+" -> "+second.L+","+second.T+" attached="+(Desktop.GetParent(hwnd)==parent));
+                Assert(second.L-first.L==moved.L-client.L&&second.T-first.T==moved.T-client.T&&moved.L!=client.L&&moved.T!=client.T,"host moves the plugin in lockstep without a timer");
                 Assert(await Eval(Api+".status().companions.count")=="4","WebView survives reparenting");
                 Hide();await Task.Delay(130);Present(parent,moved,d,box,sample,false,true);await Task.Delay(350);
                 Assert(Ready&&OnScreen&&Open&&Desktop.GetParent(hwnd)==parent,"native panel restored in place");
@@ -203,9 +214,22 @@ namespace Longlong {
         await Eval(shadow+".querySelector('.centerSmall').click()");
         Assert(Open&&await Eval(state+".center")=="null","switch back to original panel");
         Send(new {command="close"});await Task.Delay(150);
-        await Eval(Api+".tick({selection:'none',thread_suffix:''})");
         const string dock=shadow+".querySelector('.overviewDock')";
+        var empty=new Stats{Mode="none"};
+        pulse=DateTime.UtcNow.AddSeconds(30);
+        Present(IntPtr.Zero,rect,dpi,box,empty,false,false);
+        await ExpectDom("!"+dock+".matches(':popover-open') && "+state+".overview===null","missing thread data alone does not open a home dashboard");
+        box.page="home";
+        Present(IntPtr.Zero,rect,dpi,box,empty,false,false);
         await ExpectDom(dock+".matches(':popover-open') && "+state+".overview?.days===0","home asks for a local report in a native WebView");
+        box.page="thread";
+        Present(IntPtr.Zero,rect,dpi,box,empty,false,false);
+        await ExpectDom("!"+dock+".matches(':popover-open') && "+state+".overview===null","new thread hides the home card before the usage pulse");
+        await Eval(Api+".tick({selection:'none',thread_suffix:''})");
+        Assert(await Eval(state+".overview===null")=="true","stale empty poll cannot reopen a thread");
+        box.page="home";
+        Present(IntPtr.Zero,rect,dpi,box,empty,false,false);
+        await ExpectDom(dock+".matches(':popover-open')","returning home without a geometry change");
         await Eval(Api+".tick(null,null,null,{state:'ready',project:0,days:0,sessions:31,agents:9,messages:1234,projects:[],models:[],usage:{tokens:0,requests:0},heat:{},today:'2026-12-18',active:10})");
         await Task.Delay(150);
         Assert(await Eval(dock+".querySelector('.ovTile b').textContent")=="\"31\"","native totals delivered separately from the current thread");
@@ -221,8 +245,10 @@ namespace Longlong {
         await ExpectDom(shadow+".querySelector('.jPostcard').offsetWidth>0 && !"+shadow+".querySelector('.ovProject').offsetWidth","native postcard hides the project");
         Send(new {command="close"});
         await ExpectDom("!"+state+".open && "+dock+".matches(':popover-open')","back to native landing from postcard");
-        await Eval(Api+".tick("+Json.Dump(sample.DisplayData())+")");
+        pulse=DateTime.UtcNow.AddSeconds(30);
+        Present(IntPtr.Zero,rect,dpi,box,sample,false,false);
         await ExpectDom(state+".overview===null && !"+dock+".matches(':popover-open')","stop reporting when back in a thread");
+        box.page="thread";
         var homes=await Eval(state+".companions.members.map(m=>[m.bounds.x,m.bounds.width])");
         box.chipX=284;box.chipTop=-41.333;box.chipHeight=33.333;box.chipWidth=168;box.floor=box.y;
         Present(IntPtr.Zero,rect,dpi,box,sample,false,false);await Task.Delay(1050);

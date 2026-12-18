@@ -1,6 +1,6 @@
 {
   "name": "longlong-meter",
-  "version": "2.15.0",
+  "version": "2.15.2",
   "description": "Miku-Long 是跟随 Windows 版 Codex 输入框的 Token 计数器，带有上下文、缓存、估算输出速度、额度和四位 AI 娘桌宠。",
   "author": { "name": "Miku-Long" },
   "skills": "./skills/",

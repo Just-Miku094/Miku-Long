@@ -4,7 +4,18 @@
 (function createOverview(api){
   'use strict';
   const {shadow,panel,layer,el,attr,button,listen,icon,report,schedule,num,pct,short,time,windowName,humanModel,prefs,data,update}=api;
-  const dock=attr(el('div','overviewDock',shadow),{popover:'manual',role:'region','aria-label':'主页用量统计'});
+  // Give Codex's landing page ownership of the compact card. Only the
+  // detached Windows view needs a popover in its private document.
+  const homeHost=layer?null:attr(el('div'),{'data-longlong-home':'','contenteditable':'false'});
+  const homeTree=layer?shadow:homeHost.attachShadow({mode:shadow.mode});
+  if(homeHost){
+    api.css(homeHost,{position:'absolute',left:'0',top:'0',width:'0',height:'0',display:'block',
+      padding:'0',margin:'0',border:'0',overflow:'visible','pointer-events':'none','z-index':'1','-webkit-app-region':'no-drag'});
+    homeTree.adoptedStyleSheets=shadow.adoptedStyleSheets;
+    for(const event of ['pointerdown','mousedown','click','dblclick','contextmenu','keydown'])listen(homeTree,event,e=>e.stopPropagation());
+  }
+  const dock=attr(el('div','overviewDock',homeTree),{role:'region','aria-label':'主页用量统计'});
+  if(layer)dock.setAttribute('popover','manual');
   api.lightRim(dock);
   const card=el('div','overviewCard',dock);
   const peek=button(dock,'overviewPeek','展开本机总统计',api.expand);
@@ -347,9 +358,12 @@
     if(journal.active&&value.state!=='ready'){if(journal.posting)return;journal.end()}
     info=value;render();schedule();
   }
-  function conceal(){if(dock.matches(':popover-open'))dock.hidePopover()}
+  function conceal(){
+    if(homeHost)homeHost.remove();
+    else if(dock.matches(':popover-open'))dock.hidePopover();
+  }
   function mode(next,center){
-    conceal();expanded=next;
+    available=false;conceal();expanded=next;
     panel.toggleAttribute('data-overview',expanded);
     expand.hidden=expanded;
     if(expanded){fromCenter=center;panel.append(card);card.hidden=false;render()}
@@ -361,31 +375,108 @@
   function position(){
     const W=innerWidth,H=innerHeight,gap=Math.min(12,Math.floor(W*.025));
     panel.style.maxHeight=Math.max(120,H-gap*2)+'px';
-    const r=panel.getBoundingClientRect();
-    panel.style.left=Math.max(gap,Math.round((W-r.width)/2))+'px';
-    panel.style.top=Math.max(gap,Math.round((H-r.height)/2))+'px';
+    panel.style.left=Math.max(gap,Math.round((W-panel.offsetWidth)/2))+'px';
+    panel.style.top=Math.max(gap,Math.round((H-panel.offsetHeight)/2))+'px';
     panel.style.transformOrigin='center';
   }
   function request(){
     return expanded||available?{project,days,archived:archive(),refresh}:null;
   }
-  function layout(anchor,open){
-    const surface=anchor.closest('[data-composer-surface-variant]')||anchor;
+  const homeKinds=new Set(['home','new','landing','start','centered-home']);
+  const homeContainers='[class~="group/home-composer-layout"],[class~="group/work-home-content"],.home-composer-anchor,[class~="sm:home-composer-centered"]';
+  const blocked='[data-question-open="true"],.composer-question-open,[hidden],[inert],[aria-hidden="true"]';
+  let current=null,departing=null,retry=0;
+  function endNavigation(){
+    if(retry)clearTimeout(retry);
+    retry=0;departing=null;
+  }
+  // On a cold thread load Codex can leave the old composer mounted until
+  // the new page is ready. Only a plain activation of a conversation counts.
+  function navigate(e){
+    if(!landing||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing)return;
+    if(e.type==='keydown'?e.key!=='Enter'||e.repeat:e.button!==0)return;
+    const action=e.target.closest?.('button,a,[role="button"],[role="menuitem"]');
+    if(!action?.matches('[data-app-action-sidebar-thread-row],a[href^="/local/"]')||
+        action.matches('[disabled],[aria-disabled="true"]'))return;
+    departing=current;
+    leave();
+    // If the host cancels navigation (e.g. a confirmation), allow the
+    // same untouched page to recover. The normal route change cancels this.
+    retry=setTimeout(()=>{
+      retry=0;
+      if(action.isConnected&&action.matches('[data-app-action-sidebar-thread-active="true"],[aria-current="page"]'))return;
+      endNavigation();schedule();
+    },1600);
+  }
+  if(!layer){
+    listen(document,'click',navigate,true);
+    listen(document,'keydown',navigate,true);
+  }
+  function homePage(anchor){
+    if(!prefs().dashboard||!anchor?.isConnected||anchor.closest(blocked))return null;
     const root=anchor.closest('[data-codex-composer-root]');
-    const placement=root?.getAttribute('data-composer-placement');
+    const placed=anchor.closest('[data-composer-placement]');
+    const placement=root?.getAttribute('data-composer-placement')??placed?.getAttribute('data-composer-placement');
     const d=data();
-    const blank=d.selection==='none'&&!d.thread_suffix||!layer&&d.selection==='current'&&!d.updated_ms&&!d.turn?.state&&
-      ['home','new','landing','start'].includes(placement);
-    const home=!!prefs().dashboard&&blank&&placement!=='thread'&&
-      !anchor.closest('[data-question-open="true"],.composer-question-open,[inert],[aria-hidden="true"]');
-    if(landing!==home){
-      landing=home;
-      if(!landing&&!expanded){info=null;project=days=tab=0;modelPlot.clear()}
+    const blank=d.selection==='none'&&!d.thread_suffix;
+    if(layer)return blank&&placement==='home'?root:null;
+    // An absent local record also occurs on settings, remote sessions and
+    // during navigation. Require positive evidence in this composer's branch.
+    if(placement&&!homeKinds.has(placement))return null;
+    const container=anchor.closest(homeContainers);
+    if(departing===anchor||!container&&!homeKinds.has(placement))return null;
+    // A model refresh alone must not discard an open journal editor.
+    if(!expanded&&!blank&&!(d.selection==='current'&&!d.updated_ms&&!d.turn?.state&&homeKinds.has(placement)))return null;
+    return container||root||placed;
+  }
+  const branch=new Set();
+  const routeWatch=new MutationObserver(records=>{
+    // Only the composer ancestry is observed. Ignore messages, our own
+    // insertions, and unrelated siblings in the workspace or app shell.
+    const moved=records.some(r=>r.type==='childList'&&[...r.removedNodes].some(n=>branch.has(n)));
+    if(!moved&&!records.some(r=>r.type==='attributes'||available&&[...r.removedNodes].includes(homeHost)))return;
+    const anchor=current;
+    if(departing&&(!anchor?.isConnected||records.some(r=>r.attributeName==='data-composer-placement'&&
+        !homeKinds.has(r.target.getAttribute('data-composer-placement')))))endNavigation();
+    checkRoute();
+    if(moved&&anchor?.isConnected)watchRoute(anchor,true);
+    schedule();
+  });
+  function watchRoute(anchor,force=false){
+    if(!force&&current===anchor)return;
+    if(current!==anchor)endNavigation();
+    routeWatch.disconnect();branch.clear();current=anchor;
+    for(let node=anchor;node;node=node.parentElement){
+      branch.add(node);
+      routeWatch.observe(node,{childList:true,attributes:true,attributeFilter:[
+        'data-composer-placement','data-question-open','inert','aria-hidden','hidden','class']});
+      if(node===document.body)break;
     }
-    if(!landing||open||!anchor.isConnected){
+  }
+  function leave(){
+    const dismiss=expanded&&!fromCenter;
+    landing=available=false;conceal();
+    if(dismiss)api.dismiss();
+    if(!expanded){info=null;project=days=tab=0;modelPlot.clear()}
+    clock();report();
+  }
+  function checkRoute(){
+    if((landing||available||expanded&&!fromCenter)&&!homePage(current))leave();
+  }
+  function layout(anchor,open){
+    watchRoute(anchor);
+    const page=homePage(anchor);
+    if(!page){
+      if(landing||available||expanded&&!fromCenter)leave();
+      return;
+    }
+    landing=true;
+    if(open){
       if(available){available=false;report();clock()}
       return conceal();
     }
+    const surface=anchor.closest('[data-composer-surface-variant]')||anchor;
+    const root=anchor.closest('[data-codex-composer-root]');
     const rect=surface.getBoundingClientRect();
     const width=Math.round(Math.min(prefs().homeTwin&&rect.width>=925?1016:692,rect.width,innerWidth-20));
     const left=Math.max(10,Math.min(innerWidth-width-10,Math.round((rect.left+rect.right-width)/2)));
@@ -412,17 +503,21 @@
     dock.toggleAttribute('data-spark',size==='mini'&&width>=465&&room>=329);
     dock.toggleAttribute('data-note',size==='short'&&room>=467);
     peek.hidden=size!=='peek';card.hidden=!peek.hidden;
-    Object.assign(dock.style,{width:width+'px',left:left+'px',maxHeight:room+'px',top:start+'px'});
-    if(!dock.matches(':popover-open')){render();dock.showPopover()}
+    const mount=homeHost?homeHost.parentNode!==page:!dock.matches(':popover-open');
+    if(mount&&homeHost)page.append(homeHost);
+    const origin=homeHost?.getBoundingClientRect()||{left:0,top:0};
+    Object.assign(dock.style,{width:width+'px',left:(left-origin.left)+'px',maxHeight:room+'px',top:(start-origin.top)+'px'});
+    if(mount){render();if(layer)dock.showPopover()}
     const extra=room-dock.offsetHeight;
-    dock.style.top=Math.round(start+Math.min(Math.max(0,extra/2),52))+'px';
+    dock.style.top=(Math.round(start+Math.min(Math.max(0,extra/2),52))-origin.top)+'px';
   }
-  function detach(){conceal();available=landing=false;info=null;clock()}
-  function dispose(){if(timer)clearTimeout(timer);journal.dispose()}
+  function detach(){watchRoute(null);conceal();available=landing=false;info=null;clock()}
+  function dispose(){endNavigation();routeWatch.disconnect();if(timer)clearTimeout(timer);journal.dispose()}
   function journalRequest(){return journal.request(expanded||available)}
   function receiveJournal(entry){
     journal.receive(entry);
     if(entry?.book&&info?.state==='ready'&&!journal.active&&tab===0&&selected>=0)inspect(selected);
   }
-  return {get expanded(){return expanded},request,receive,journalRequest,receiveJournal,layout,mode,position,detach,escape,dispose};
+  return {homeHost,get expanded(){return expanded},get fromCenter(){return fromCenter},
+    request,receive,journalRequest,receiveJournal,checkRoute,layout,mode,position,detach,escape,dispose};
 })

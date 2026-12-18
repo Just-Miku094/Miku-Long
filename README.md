@@ -93,7 +93,7 @@ Miku-Long 从反重力（Antigravity）的 [**Obsidian Prism**](https://github.c
 
 <p align="center"><img src="docs/Vial.gif" width="538" alt="鼠标划过带有 Miku-Long 署名的试管，液面晃动并渐渐回落，示例占用保持 52%"></p>
 
-点计数条可查看上下文占用、剩余 Token、缓存命中率、输出速率、首字耗时、会话累计和最近记录的额度。切到别的窗口再回来，小窗仍然保持展开。要收起时，点 Codex 里的卡片外部、再点一次计数条、按 <kbd>Esc</kbd> 或点 × 都可以。
+点计数条可查看上下文占用、剩余 Token、缓存命中率、输出速率、首字耗时、会话累计和最近记录的额度。用量数字刷新时，小窗会保持原位。切到别的窗口再回来，小窗仍然保持展开。要收起时，点 Codex 里的卡片外部、再点一次计数条、按 <kbd>Esc</kbd> 或点 × 都可以。
 
 试管左上角的 **Miku-Long** 是我们的署名，旁边的百分比是上下文占用。用鼠标划过或轻点试管，液面会荡起来，气泡会跟着浮上去。也可以用 Tab 选中试管后按空格。波纹平息后液位仍对应实际用量。齿轮里可以换主题、换试管或圆环、关闭「液面动效」、调整显示位置和提醒阈值。
 
@@ -107,6 +107,8 @@ Miku-Long 从反重力（Antigravity）的 [**Obsidian Prism**](https://github.c
 ### 主页总统计
 
 新开空白会话就能在输入框上方看到本机用量。已有对话里从 **控制中心 → 用量 → 本机总统计** 打开同一份报告。想保留空白主页，可以右键计数条关闭「主页总统计」，控制中心的入口仍然保留。
+
+从 2.15.1 起，内嵌版把统计卡挂在当前主页上。点侧栏里的旧会话或用回车打开它，卡片会在会话加载前收起。普通启动时，插件通过窗口的辅助功能标记识别主页，切换时可能稍慢。识别不到主页时，仍可以从控制中心查看总统计。
 
 <p align="center"><img src="docs/Overview.png" width="830" alt="模拟数据下的宽屏双栏概览，左侧是统计和热力图，右侧是伙伴手记和额度快照"></p>
 
@@ -250,7 +252,7 @@ Codex 初始化本插件的 MCP 服务时会自动启动一个本机界面进程
 | 项目 | 位置 |
 | --- | --- |
 | 默认根目录 | `%USERPROFILE%\.codex`，设置了 `CODEX_HOME` 时使用该目录 |
-| 已安装程序 | `plugins\cache\longlong-local\longlong-meter\2.15.0` |
+| 已安装程序 | `plugins\cache\longlong-local\longlong-meter\2.15.2` |
 | 插件来源及外观、站位和图鉴记录 | `plugins\marketplaces\longlong-local` |
 | 个人语录 | `plugins\marketplaces\longlong-local\journal-lines.json`，首次收录后创建 |
 | 本地 WebView2 运行缓存 | `%LOCALAPPDATA%\LonglongMeter\WebView` |

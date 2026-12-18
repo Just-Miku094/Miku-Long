@@ -13,7 +13,8 @@
   -webkit-app-region:no-drag;pointer-events:auto;container-type:inline-size;
 }
 .overviewDock {position:fixed;inset:auto;margin:0;padding:0;overflow:auto;outline:none;max-width:calc(100vw - 20px);max-height:calc(100vh - 80px)}
-.overviewDock:not(:popover-open){display:none}
+.overviewDock[popover]:not(:popover-open){display:none}
+:host([data-longlong-home]) .overviewDock {position:absolute}
 .overviewDock::backdrop {background:transparent;pointer-events:none}
 :host([data-dark]) .overviewDock,:host([data-dark]) .panel[data-overview] {
   --ov-bg:color-mix(in srgb,var(--paper) 77%,var(--white));

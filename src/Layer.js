@@ -5,7 +5,6 @@
   channel=channel||window.chrome.webview;
   const frame=document.createElement('div'),rim=document.createElement('div');
   frame.setAttribute('data-codex-composer-root','');
-  frame.dataset.composerPlacement='home';
   frame.style.cssText='position:fixed;height:1px;pointer-events:none;overflow:visible;isolation:isolate';
   rim.setAttribute('data-composer-surface-variant','local');
   rim.style.cssText='display:block;position:relative;width:100%;height:1px;pointer-events:none';
@@ -14,6 +13,7 @@
   function set(box){
     if(!box)return;
     current=box;
+    frame.dataset.composerPlacement=box.page||'unknown';
     document.documentElement.classList.toggle('dark',!!box.dark);
   }
   set(placement);

@@ -23,6 +23,23 @@ fs.mkdirSync(out,{recursive:true})
   const open=async()=>assert.equal((await tick(null)).open,true,'no implicit auto-collapse')
   await p.evaluate(app({pets:false,theme:'dark'},example,{}))
   await step(100);await tap('.strip')
+  // Freeze the first frame so the test always measures the animation's
+  // initial scale even on a heavily loaded machine. A usage refresh can't
+  // turn that transient transform into a new resting position.
+  const panel=loc('.panel')
+  const point=()=>panel.evaluate(el=>[el.style.left,el.style.top])
+  await panel.evaluate(el=>{
+    const anim=el.getAnimations().find(a=>a.animationName==='rise')
+    if(anim){anim.pause();anim.currentTime=0}
+    window.dispatchEvent(new Event('resize'))
+  })
+  await step(40)
+  const firstPoint=await point()
+  await panel.evaluate(el=>el.getAnimations().forEach(a=>a.finish()))
+  const openBox=await panel.boundingBox()
+  await tick({...example,updated_ms:example.updated_ms+4000});await step(70)
+  assert.deepEqual(await point(),firstPoint,'updates never correct for an intermediate animation scale')
+  assert.deepEqual(await panel.boundingBox(),openBox,'first data refresh must not move the open card')
   assert.equal(await loc('.gaugeTitle span').textContent(),'Miku-Long')
   await p.evaluate(()=>window.dispatchEvent(new Event('blur')))
   await open()
@@ -40,13 +57,27 @@ fs.mkdirSync(out,{recursive:true})
   await open()
   await tick({...example,updated_ms:example.updated_ms+500});await open()
   for(const width of [1100,551,500,448,930]){
-    await p.setViewportSize({width,height:800});await step(140)
+    await p.setViewportSize({width,height:800})
+    await p.evaluate(()=>window.dispatchEvent(new Event('resize')));await step(140)
     await open()
     assert(await loc('.gaugeTitle').evaluate(node=>{
       const b=node.getBoundingClientRect()
       return [...node.children].every(c=>c.getBoundingClientRect().left>=b.left-.5&&c.getBoundingClientRect().right<=b.right+.5)
     }),'signature and percentage fit at '+width)
   }
+  // CSS transitions use the browser's rendering clock, independently of
+  // the mocked JS clock. Finish the preceding responsive resize first.
+  await panel.evaluate(el=>{
+    for(const a of el.getAnimations({subtree:true})){
+      if(a.animationName==='rise'||a.transitionProperty==='height')a.finish()
+    }
+  })
+  const frameBefore=await panel.boundingBox()
+  await tick({...example,recent:{...example.recent,estimated_tokens_per_second:9.5}})
+  await step(50)
+  assert.equal(await loc('.strip .speed b').textContent(),'9.5 tok/s')
+  assert.deepEqual(await panel.boundingBox(),frameBefore,'the speed can change digit count without moving the card')
+  await tick(example);await step(55)
   const glass=loc('.glassTube'),water=loc('.water')
   const b=await glass.boundingBox(),x=b.x+b.width*.25,y=b.y+b.height*.79
   const before=await water.boundingBox()
@@ -55,7 +86,7 @@ fs.mkdirSync(out,{recursive:true})
   await p.mouse.down();await step(35);await p.mouse.up()
   const first=await loc('.vialRim').getAttribute('d')
   assert(first.length>100&&!/NaN|Infinity/.test(first),'finite line')
-  assert(await loc('.waterPop:visible').count()>=2,'burst bubbles')
+  assert(await loc('.waterPop').evaluateAll(nodes=>nodes.filter(n=>!n.hidden&&Number(n.style.opacity)>0).length>=2),'burst bubbles')
   await loc('.panel').screenshot({path:path.join(out,'Miku-Long.png'),animations:'allow'})
   await step(110)
   assert.notEqual(await loc('.vialRim').getAttribute('d'),first)
@@ -82,6 +113,23 @@ fs.mkdirSync(out,{recursive:true})
   await p.evaluate(()=>window.dispatchEvent(new Event('blur')));await open()
   await p.mouse.click(10,10);assert.equal((await tick(null)).open,false)
   await p.evaluate(()=>globalThis.__longlongCodexPrism_2.dispose())
+  for(const [width,design,dock] of [[540,'prism','line'],[380,'prism','auto'],[920,'classic','auto'],[1050,'prism','top']]){
+    await p.setViewportSize({width,height:810})
+    await p.evaluate(app({pets:false,design,dock},example,{}));await step(120)
+    await tick(null,'show')
+    await panel.evaluate(el=>el.getAnimations().forEach(a=>a.finish()))
+    const baseline=await panel.boundingBox()
+    for(const pct of [9,10,99,100]){
+      await tick({...example,context:{used:pct*2584,window:258400,percent:pct,remaining:(100-pct)*2584},
+        recent:{...example.recent,estimated_tokens_per_second:1.63*pct},request:{...example.request,cache_hit_percent:pct}})
+      await step(65)
+      assert.deepEqual(await panel.boundingBox(),baseline,design+' card stable at '+width+'px and '+pct+'%')
+      assert.equal(await loc('.strip .primary b').textContent(),pct+'%')
+    }
+    await tick(example);await step(50)
+    assert.deepEqual(await panel.boundingBox(),baseline,'the legend can return without changing height')
+    await p.evaluate(()=>globalThis.__longlongCodexPrism_2.dispose())
+  }
   assert.deepEqual(errors,[])
   console.log('PASS Miku-Long signature, focus changes, outside click, usage updates, liquid physics and reduced motion')
  }finally{await browser.close()}

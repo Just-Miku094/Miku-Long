@@ -248,7 +248,8 @@ namespace Longlong {
                 anchor=null;nextPosition=0;
             }
             if((!prefs.Top||!layerUnavailable)&& !locating && now>=nextPosition && !drag && !pop.IsVisible) {
-                locating=true;nextPosition=now+115;
+                bool onHome=anchor!=null&&anchor.Scene!=null&&anchor.Scene.page=="home";
+                locating=true;nextPosition=now+(onHome?90:115);
                 var handle=target;var box=bounds;double scale=dpi;bool compact=prefs.Compact;
                 var locator=composer;int epoch=geometryEpoch;
                 ThreadPool.QueueUserWorkItem(delegate {
@@ -257,6 +258,11 @@ namespace Longlong {
                         locating=false;
                         if(closing||epoch!=geometryEpoch||target!=handle||box.L!=bounds.L||box.T!=bounds.T||box.R!=bounds.R||box.B!=bounds.B||scale!=dpi)return;
                         anchor=a;
+                        bool home=a!=null&&a.Scene!=null&&a.Scene.page=="home";
+                        if(home!=onHome){
+                            nextData=0;
+                            timer.Interval=TimeSpan.FromMilliseconds(1);
+                        }
                         if(a!=null && a.Kind=="menu" && !drag) HideAll();
                         else if(bar.IsVisible && !drag) Reposition();
                         else if(a!=null&&a.Scene!=null&&layer!=null&&!layer.OnScreen)timer.Interval=TimeSpan.FromMilliseconds(10);
@@ -281,7 +287,7 @@ namespace Longlong {
                     if(!bar.Dispatcher.HasShutdownStarted) bar.Dispatcher.BeginInvoke(new Action(delegate {
                         busy=false;
                         if(closing) return;
-                        if(s.Id!=data.Id || s.State!=data.State || s.Updated!=data.Updated || s.QuotaAt!=data.QuotaAt ||
+                        if(s.Mode!=data.Mode || s.Id!=data.Id || s.State!=data.State || s.Updated!=data.Updated || s.QuotaAt!=data.QuotaAt ||
                            s.TurnAt!=data.TurnAt || s.TurnState!=data.TurnState || s.FirstAt!=data.FirstAt || s.Model!=data.Model || s.Effort!=data.Effort ||
                            s.Primary!=null && s.Primary.Expired || s.Secondary!=null && s.Secondary.Expired) {
                             data=s;dirty=true;if(bar.IsVisible) Reposition();

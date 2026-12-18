@@ -60,6 +60,8 @@ function check(ok,reason){assert.ok(ok,reason);count++}
   await p.evaluate(images=>globalThis.__longlongCodexPrism_2.pictures(images),batch)
   await step(320)
   check((await status()).overview?.days===0,'home requests local totals')
+  check(await loc('.overviewDock').evaluate(e=>!e.hasAttribute('popover')&&e.getRootNode().host.parentElement.matches('[data-composer-placement="home"]')),
+    'compact overview belongs to this home page and never enters the top layer')
   check(await loc('.overviewCard>.ovLoading').isVisible(),'honest loading indication')
   await feed(null,report)
   check((await loc('.ovGrid').innerText()).includes('26,563'),'counters displayed')
@@ -125,17 +127,17 @@ function check(ok,reason){assert.ok(ok,reason);count++}
   for(const [width,height] of [[1200,1050],[920,830],[895,756],[770,670],[688,631],[590,621],[490,560],[450,530],[375,546],[320,490],[320,320]]){
     await p.setViewportSize({width,height});await p.evaluate(()=>window.dispatchEvent(new Event('resize')));await step(180)
     const result=await p.evaluate(()=>{
-      const host=document.querySelector('[data-longlong-meter]'),el=host.shadowRoot.querySelector('.overviewDock')
-      const card=el.getBoundingClientRect(),tag=document.querySelector('.workspace').getBoundingClientRect()
+      const el=document.querySelector('[data-longlong-home]')?.shadowRoot.querySelector('.overviewDock')
+      const card=el?.getBoundingClientRect(),tag=document.querySelector('.workspace').getBoundingClientRect()
       const mast=document.querySelector('.start').getBoundingClientRect()
       const pets=globalThis.__longlongCodexPrism_2.status().companions.members
       const floor=Math.min(tag.top,...pets.map(h=>h.bounds.y))
-      return {open:el.matches(':popover-open'),top:card.top>=mast.bottom,edge:card.left>=0&&card.right<=innerWidth+1,
-        floor:card.bottom<=floor+1,noX:el.scrollWidth<=el.clientWidth+1,fit:el.dataset.size,x:card.x,right:card.right,bottom:card.bottom,rim:floor,
+      return {open:!!card?.height,top:card?.top>=mast.bottom,edge:card?.left>=0&&card?.right<=innerWidth+1,
+        floor:card?.bottom<=floor+1,noX:!el||el.scrollWidth<=el.clientWidth+1,fit:el?.dataset.size,x:card?.x,right:card?.right,bottom:card?.bottom,rim:floor,
         clear:['.model','.access','.workspace button'].every(s=>{const e=document.querySelector(s),b=e.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)===e})}
     })
     check(result.clear&&(!result.open||result.top&&result.edge&&result.floor&&result.noX),width+'x'+height+' '+JSON.stringify(result))
-    if(!result.open)continue
+    if(!result.open){check(height<=320,'only suppress the card in very short windows');continue}
     await tap(result.fit==='peek'?'.overviewPeek':'.ovExpand')
     await step(260)
     const box=await loc('.panel').evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&e.scrollWidth<=e.clientWidth+1})
@@ -144,6 +146,7 @@ function check(ok,reason){assert.ok(ok,reason);count++}
   }
   await p.setViewportSize({width:1000,height:880});await step(180)
   await p.evaluate(()=>document.querySelector('.wrapper').dataset.composerPlacement='thread')
+  check(!await loc('[data-longlong-home]').count()&&!(await status()).overview,'leave before any frame, resize, or usage update')
   await feed(home);check(!await loc('.overviewDock').isVisible(),'pending route cannot obscure an existing thread')
   await p.evaluate(()=>document.querySelector('.wrapper').dataset.composerPlacement='home')
   await feed({selection:'current',thread_suffix:'mock',updated_ms:null});check(await loc('.overviewDock').isVisible(),'empty new conversation on landing')
@@ -164,6 +167,79 @@ function check(ok,reason){assert.ok(ok,reason);count++}
   check(!(await status()).prefs.dashboard&&!await loc('.overviewDock').isVisible(),'can disable auto display')
   await p.evaluate(()=>globalThis.__longlongCodexPrism_2.dispose())
   check(!await loc('.overviewDock').count(),'clean disposal')
+  // Keep the old data and the input dimensions constant during navigation.
+  // No pet observers or timers may be required for the home card to leave.
+  await p.evaluate(()=>{
+    document.body.insertAdjacentHTML('afterbegin','<nav><div data-app-action-sidebar-thread-row role="button" tabindex="0"><span>会话</span><button>菜单</button></div></nav>')
+    document.querySelector('.wrapper').removeAttribute('data-composer-placement')
+  })
+  await p.evaluate(app({pets:false,dock:'top'},home,{}));await step(90)
+  const seat=loc('[data-longlong-home]')
+  const route=async name=>p.evaluate(n=>{
+    const root=document.querySelector('.wrapper')
+    if(n)root.dataset.composerPlacement=n;else root.removeAttribute('data-composer-placement')
+  },name)
+  check(!await seat.count()&&!(await status()).overview,'a blank record on an unmarked page is not a landing page')
+  await route('home');await step(85)
+  check(await seat.count()===1&&!!(await status()).overview,'arrival is independent of the meter placement')
+  const row='[data-app-action-sidebar-thread-row]'
+  await tap(row+' button')
+  await loc(row+' span').click({modifiers:['Control']});await step(60)
+  check(await seat.count()===1,'menu and modified clicks do not navigate')
+  const leftAtClick=await p.evaluate(s=>{
+    const item=document.querySelector(s)
+    let hidden=false
+    item.addEventListener('click',()=>{hidden=!document.querySelector('[data-longlong-home]')},{once:true})
+    item.click()
+    return hidden
+  },row+' span')
+  check(leftAtClick&&!(await status()).overview,'click hides the card before loading the selected conversation')
+  await loc(row).evaluate(e=>e.setAttribute('data-app-action-sidebar-thread-active','true'))
+  await feed(home,report);await step(650)
+  check(!await seat.count()&&!(await status()).overview,'a late home report cannot flash during slow navigation')
+  await step(1300);await feed(home,report)
+  check(!await seat.count(),'confirmed sidebar selection keeps the card off while the new route mounts')
+  await route('thread');await step(1750)
+  check(!await seat.count(),'new session wins after the navigation grace period')
+  await loc(row).evaluate(e=>e.setAttribute('data-app-action-sidebar-thread-active','false'))
+  await route('home');await step(40)
+  await loc(row).press('Enter')
+  check(!await seat.count(),'keyboard activation hides the card immediately')
+  await step(1700)
+  check(await seat.count()===1,'canceled activation recovers the original home once')
+  await p.evaluate(()=>{document.querySelector('.wrapper').inert=true})
+  check(!await seat.count()&&!(await status()).overview,'a cached inactive page loses the seat')
+  await p.evaluate(()=>{document.querySelector('.wrapper').inert=false});await step(70)
+  await tap('.ovExpand')
+  await route('thread')
+  check(!(await status()).open&&!(await status()).overview,'an expanded home view leaves without stealing focus')
+  await feed(null,null,'center');await tap('.openOverview')
+  await route('home');await step(80);await route('thread');await step(80)
+  check((await status()).open&&await loc('.panel[data-overview]').isVisible(),'report explicitly opened from center survives route changes')
+  await p.setViewportSize({width:550,height:790});await step(140)
+  check((await status()).open&&await loc('.ovHead button[title="返回控制中心"]').isVisible(),'center origin survives moving the meter from the top bar')
+  await p.setViewportSize({width:1000,height:880});await step(160)
+  await p.keyboard.press('Escape');await step(80)
+  for(let i=0;i<8;i++){
+    await route('home');await step(48)
+    check(await seat.count()===1,'exactly one home seat on return '+i)
+    await route('thread')
+    check(!await seat.count()&&!(await status()).overview,'immediate exit '+i)
+  }
+  await route('home');await step(90)
+  await p.evaluate(()=>{
+    const root=document.querySelector('.wrapper'),replacement=root.cloneNode(true)
+    for(const e of replacement.querySelectorAll('[data-longlong-home],[data-longlong-meter],[data-longlong-companions]'))e.remove()
+    replacement.dataset.composerPlacement='thread';root.replaceWith(replacement)
+  })
+  check(!await seat.count()&&!(await status()).overview,'replacing the page removes the dashboard even with top dock')
+  await step(80);await feed(home,report)
+  check(!await seat.count(),'late report never remounts onto the replacement thread')
+  await route('home');await step(90)
+  check(await seat.count()===1,'new home tree gets its own attachment')
+  await p.evaluate(()=>globalThis.__longlongCodexPrism_2.dispose())
+  await route('thread');await route('home');await step(160)
+  check(!await seat.count()&&!await loc('[data-longlong-meter]').count(),'no reattachment after disposal')
   assert.deepEqual(errors,[])
   console.log(count+' home dashboard checks passed')
  }finally{await browser.close()}

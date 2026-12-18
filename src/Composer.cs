@@ -65,7 +65,7 @@ namespace Longlong {
             }
             return false;
         }
-        AutomationElement surface;
+        AutomationElement surface,homeMarker;
         DateTime frameRefresh;
         SceneBox stage;
         Rect stageEdit;
@@ -99,8 +99,24 @@ namespace Longlong {
             }
             return Rect.Empty;
         }
+        // The desktop adapter sees accessibility classes, not DOM attributes.
+        // A home footer can live inside a generic thread scroll container.
+        internal static string PageKind(string classes){
+            if(String.IsNullOrEmpty(classes))return null;
+            foreach(string token in classes.Split(' ')){
+                if(token=="home-composer-anchor"||token=="sm:home-composer-centered"||
+                   token=="group/home-composer-layout"||token=="group/work-home-content"||
+                   token=="[container-name:home-main-content]"||token.StartsWith("homeFooter-",StringComparison.Ordinal))return "home";
+                if(token=="thread-scroll-container"||token=="group/thread-scroll-layout")return "thread";
+            }
+            return null;
+        }
         SceneBox Locate(Rect e,Desktop.RECT win,double scale,DateTime now){
-            if(stage!=null&&stageEdit==e&&now<frameRefresh)return stage;
+            if(stage!=null&&stageEdit==e&&now<frameRefresh){
+                // Navigation can reuse the exact same input rectangle.
+                if(homeMarker==null||PageKind(homeMarker.Current.ClassName)=="home"&&!homeMarker.Current.IsOffscreen)return stage;
+            }
+            homeMarker=null;
             frameRefresh=now.AddMilliseconds(510);stageEdit=e;
             var walk=TreeWalker.RawViewWalker;
             if(surface==null){
@@ -138,8 +154,15 @@ namespace Longlong {
             double floor=b.Top,top=45,left=0,right=width;
             Rect chip=Rect.Empty;
             var parent=surface;
-            for(int i=0;i<10&&parent!=null;i++){
+            string page=null;
+            bool foundPane=false;
+            for(int i=0;i<13&&parent!=null;i++){
                 parent=walk.GetParent(parent);if(parent==null)break;
+                if(page==null){
+                    page=PageKind(parent.Current.ClassName);
+                    if(page=="home")homeMarker=parent;
+                }
+                if(foundPane){if(page!=null)break;continue;}
                 var rect=Relative(parent.Current.BoundingRectangle,win,scale);
                 if(rect.IsEmpty)continue;
                 // Accessory rows stay attached to the native composer.
@@ -150,10 +173,11 @@ namespace Longlong {
                 }
                 if(rect.Height>b.Height+150&&rect.Top>=20&&rect.Top<floor-65&&rect.Width>=b.Width-2&&
                    rect.Left<=b.Left+1&&rect.Right>=b.Right-1&&rect.Left>=-1&&rect.Right<=width+1){
-                    top=rect.Top;left=rect.Left;right=rect.Right;break;
+                    top=rect.Top;left=rect.Left;right=rect.Right;foundPane=true;
+                    if(page!=null)break;
                 }
             }
-            return new SceneBox{x=b.X,y=b.Y,w=b.Width,h=b.Height,floor=floor,center=mid,gap=Math.Max(0,best-16*zoom),
+            return new SceneBox{page=page,x=b.X,y=b.Y,w=b.Width,h=b.Height,floor=floor,center=mid,gap=Math.Max(0,best-16*zoom),
                chipX=chip.IsEmpty?0:chip.Left-b.Left,chipWidth=chip.IsEmpty?0:chip.Width,
                chipTop=chip.IsEmpty?0:chip.Top-floor,chipHeight=chip.IsEmpty?0:chip.Height,
                row=row,zoom=zoom,top=top,left=left,right=right};

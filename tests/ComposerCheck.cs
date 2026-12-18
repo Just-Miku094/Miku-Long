@@ -37,6 +37,11 @@ public sealed class ComposerCheck {
             Desktop.RECT r; double dpi;
             if(!Desktop.Bounds(hwnd,out r,out dpi)) throw new Exception("No window");
             var native=new Rect(616,905.333,736,98);
+            Assert(Composer.PageKind("relative home-composer-anchor homeFooter-demo")=="home","native home anchor");
+            Assert(Composer.PageKind("flex sm:home-composer-centered")=="home","centered native composer");
+            Assert(Composer.PageKind("group/home-composer-layout flex")=="home"&&Composer.PageKind("group/work-home-content flex")=="home","desktop welcome layouts");
+            Assert(Composer.PageKind("default thread-scroll-container overscroll-y-contain")=="thread","existing thread marker");
+            Assert(Composer.PageKind("homework project-home") == null&&Composer.PageKind(null)==null,"unmarked pane cannot imply home");
             Assert(Composer.IsStatusChip(native,new Rect(900,864,168,33.333),1),"detect centered progress chip at 150 percent system scale");
             Assert(!Composer.IsStatusChip(native,new Rect(616,864,736,41),1),"wide workspace tab remains a solid edge");
             Assert(!Composer.IsStatusChip(native,new Rect(616,905,120,22),1),"ignore controls inside the composer");
