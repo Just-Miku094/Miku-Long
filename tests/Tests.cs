@@ -99,6 +99,47 @@ internal class Tests {
             foreach(string name in new string[]{main,next,agent})if(File.Exists(name))File.Delete(name);
         }
     }
+    static void Switching(){
+        var root=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"switch-fixture-"+Guid.NewGuid().ToString("N"));
+        var date=DateTimeOffset.FromUnixTimeMilliseconds(Convert.ToInt64(Id.Replace("-","").Substring(0,12),16)).ToLocalTime();
+        var dir=Path.Combine(root,"sessions",date.ToString("yyyy'\\'MM'\\'dd",System.Globalization.CultureInfo.InvariantCulture));
+        Directory.CreateDirectory(dir);
+        var source=new Source(root);
+        string other=Id.Replace("2222","4444");
+        Func<string,string> file=id=>Path.Combine(dir,"rollout-2026-12-16T06-40-00-"+id+".jsonl");
+        var utf8=new UTF8Encoding(false);
+        var record=Ev("50.000",Info.Replace("8388587","8522074"))+"\n";
+        try{
+            File.WriteAllText(file(Id),Ev("02.000",Info)+"\n"+record.Substring(0,116),utf8);
+            File.WriteAllText(file(other),Ev("03.000",Info.Replace("133487","111222"))+"\n",utf8);
+            Stats first=source.Get(Id),second=source.Get(other);
+            Assert(first.Context==133487&&second.Context==111222&&first.RouteTag()==3898299459U&&second.RouteTag()!=first.RouteTag(),"full local route discriminator even for matching suffixes");
+            Assert(!Json.Dump(first.DisplayData()).Contains(Id)&&!Json.Dump(first.PublicData()).Contains("routeTag"),"no full ID in the renderer or cache tag in MCP");
+            Assert(source.Get().Mode=="none"&&source.Get(other).History==second.History,"resume parsed history after home without replay");
+            File.AppendAllText(file(Id),record.Substring(116),utf8);
+            var third=source.Get(Id);
+            Assert(third.History.Length==2&&third.History[0]==first.History[0]&&third.Total==8522074,"parked reader completes partial last row exactly once");
+            File.WriteAllText(file(other),Ev("03.000",Info.Replace("133487","111333"))+"\n",utf8);
+            File.SetLastWriteTimeUtc(file(other),DateTime.UtcNow.AddSeconds(-30));
+            Assert(source.Get(other).Context==111333,"same-size replacement invalidates snapshot");
+            File.Delete(file(Id));
+            Assert(source.Get(Id).Context<0,"deleted thread cannot reuse counters");
+            for(int i=0;i<12;i++){
+                string id=Id.Replace("2222",i.ToString("x4"));
+                File.WriteAllText(file(id),Ev("01.000",Info)+"\n",utf8);
+                Assert(source.Get(id).History.Length==1,"read independent thread");
+            }
+            var parked=source.Get(other);
+            for(int i=0;i<12;i++)source.Get(Id.Replace("2222",i.ToString("x4")));
+            Assert(source.Get(other).History!=parked.History,"evict least recent reader");
+            using(var signal=new System.Threading.AutoResetEvent(false))
+            using(var watch=source.WatchRoute(delegate{signal.Set();})){
+                Assert(watch!=null,"scoped route observer");
+                File.WriteAllText(Path.Combine(root,".codex-global-state.sqlite-wal"),"commit",utf8);
+                Assert(signal.WaitOne(1800),"wake on a settings WAL commit");
+            }
+        }finally{Directory.Delete(root,true);}
+    }
     static void Journal(){
         var root=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"book-fixture-"+Guid.NewGuid().ToString("N"));
         string file=Path.Combine(root,"journal-lines.json");
@@ -169,6 +210,7 @@ internal class Tests {
         }
     }
     static void Main() {
+        Switching();
         Journal();
         Overview();
         var p=new UsageParser();

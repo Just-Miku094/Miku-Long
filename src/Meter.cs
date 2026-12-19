@@ -14,6 +14,8 @@ namespace Longlong {
     internal sealed partial class Meter {
         readonly Preferences prefs=Preferences.Load();
         readonly Source source=new Source(Source.Home);
+        readonly FileSystemWatcher routeWatcher;
+        int changedRoute;
         readonly Views views=new Views();
         Func<IntPtr> foregroundWindow=Desktop.GetForegroundWindow;
         Composer composer=new Composer();
@@ -82,7 +84,14 @@ namespace Longlong {
             if(verify) return;
             composerEnabled=DesktopEntry.Enabled;
             wantComposer=composerEnabled&&DesktopEntry.PreferComposer();
-            motion=new WindowMotion(HostMoving);
+            routeWatcher=source.WatchRoute(delegate{
+                Interlocked.Exchange(ref changedRoute,1);
+                var link=embedded;
+                if(link!=null)link.RouteChanged();
+            });
+            motion=new WindowMotion(HostMoving,delegate(IntPtr host,double scale){
+                if(layer!=null)layer.AlignWithHost(host,scale);
+            });
             timer.Start(); Tick();
         }
         void HostMoving(){
@@ -163,6 +172,7 @@ namespace Longlong {
         void Stop(bool manual) {
             if(closing) return;
             closing=true;timer.Stop();
+            if(routeWatcher!=null)routeWatcher.Dispose();
             if(motion!=null)motion.Dispose();
             if(embedded!=null){embedded.Dispose();embedded=null;}
 
@@ -280,6 +290,7 @@ namespace Longlong {
                 nextTheme=now+3500;
             }
             if(!bar.IsVisible&&(layer==null||!layer.Ready)) { nextData=0; dirty=true; }
+            if(Interlocked.Exchange(ref changedRoute,0)!=0)nextData=0;
             if(now>=nextData && !busy) {
                 busy=true;nextData=now+900;
                 ThreadPool.QueueUserWorkItem(delegate {

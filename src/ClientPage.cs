@@ -10,6 +10,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using Obj=System.Collections.Generic.Dictionary<string,object>;
 
@@ -92,9 +93,11 @@ namespace Longlong {
         readonly ClientWebSocket socket=new ClientWebSocket();
         readonly byte[] buffer=new byte[16384];
         const string Api="globalThis.__longlongCodexPrism_2";
+        const string Pulse="__longlongMeterWake2";
+        Task<Obj> incoming;
         int sequence;
         long context;
-        bool attached,installed;
+        bool attached,installed,listening,notified;
         public bool Connect(uint pid) {
             int port=Endpoint(pid);
             if(port==0)return false;
@@ -108,26 +111,56 @@ namespace Longlong {
             var isolated=Call("Page.createIsolatedWorld",new {frameId=frame.Str("id"),worldName="Longlong.CodexMeter.v2"});
             context=isolated.Number("executionContextId");
             attached=context>0;
+            if(attached)try{
+                // A single empty notification in the meter's own world. Never
+                // expose the binding to the application or accept a route/ID.
+                Call("Runtime.addBinding",new {name=Pulse,executionContextId=context});
+                listening=true;
+            }catch(InvalidOperationException){ /* Older clients can still poll. */ }
             return attached;
         }
+        async Task<Obj> Receive(){
+            using(var body=new MemoryStream()){
+                WebSocketReceiveResult r;
+                do{
+                    r=await socket.ReceiveAsync(new ArraySegment<byte>(buffer),CancellationToken.None).ConfigureAwait(false);
+                    if(r.MessageType!=WebSocketMessageType.Text || body.Length+r.Count>786432)throw new IOException("Invalid local response.");
+                    body.Write(buffer,0,r.Count);
+                }while(!r.EndOfMessage);
+                return Json.Parse(Encoding.UTF8.GetString(body.GetBuffer(),0,(int)body.Length));
+            }
+        }
+        Task<Obj> Next(){return incoming??(incoming=Receive());}
+        Obj Take(CancellationToken token){
+            var pending=Next();
+            pending.Wait(token);
+            incoming=null;
+            using(pending)return pending.GetAwaiter().GetResult();
+        }
+        bool IsSignal(Obj message){
+            if(!listening||message.Str("method")!="Runtime.bindingCalled")return false;
+            var args=message.Map("params");
+            return args.Number("executionContextId")==context&&args.Str("name")==Pulse&&args.Str("payload")=="";
+        }
+        // Only one receive is ever outstanding. If a timer or local wake-up
+        // wins, the following Call consumes that same pending receive.
+        internal bool WaitForChange(WaitHandle wake,int delay){
+            if(!listening){wake.WaitOne(delay);return false;}
+            if(notified){notified=false;return true;}
+            var signal=((IAsyncResult)Next()).AsyncWaitHandle;
+            return WaitHandle.WaitAny(new[]{wake,signal},delay)==1&&IsSignal(Take(CancellationToken.None));
+        }
+        internal Obj Status(){return Evaluate(Api+"?.status()");}
         Obj Call(string method,object args) {
             int id=++sequence;
             var bytes=Encoding.UTF8.GetBytes(Json.Dump(new {id=id,method=method,@params=args}));
             using(var cancel=new CancellationTokenSource(3000)) {
                 socket.SendAsync(new ArraySegment<byte>(bytes),WebSocketMessageType.Text,true,cancel.Token).GetAwaiter().GetResult();
                 while(true) {
-                    using(var body=new MemoryStream()) {
-                        WebSocketReceiveResult r;
-                        do {
-                            r=socket.ReceiveAsync(new ArraySegment<byte>(buffer),cancel.Token).GetAwaiter().GetResult();
-                            if(r.MessageType!=WebSocketMessageType.Text || body.Length+r.Count>786432)throw new IOException("Invalid local response.");
-                            body.Write(buffer,0,r.Count);
-                        } while(!r.EndOfMessage);
-                        var m=Json.Parse(Encoding.UTF8.GetString(body.GetBuffer(),0,(int)body.Length));
-                        if(m.Number("id")!=id)continue;
-                        if(m.Map("error")!=null)throw new InvalidOperationException("Local page changed.");
-                        return m.Map("result");
-                    }
+                    var m=Take(cancel.Token);
+                    if(m.Number("id")!=id){if(IsSignal(m))notified=true;continue;}
+                    if(m.Map("error")!=null)throw new InvalidOperationException("Local page changed.");
+                    return m.Map("result");
                 }
             }
         }
@@ -178,7 +211,10 @@ namespace Longlong {
             if(installed && socket.State==WebSocketState.Open) {
                 try {Evaluate(Api+"?.dispose()");}catch{}
             }
-            installed=attached=false;
+            if(listening&&socket.State==WebSocketState.Open){
+                try{Call("Runtime.removeBinding",new {name=Pulse});}catch{}
+            }
+            installed=attached=listening=false;
             try {socket.Abort();socket.Dispose();}catch{}
         }
     }
@@ -187,15 +223,17 @@ namespace Longlong {
     // reloads without taking over a different app or restarting the client.
     internal sealed class ComposerLink : IDisposable {
         readonly Source source=new Source(Source.Home);
-        readonly LocalTotals totals=new LocalTotals(Source.Home);
+        readonly LocalTotals totals;
         readonly AutoResetEvent wake=new AutoResetEvent(false);
         readonly Thread worker;
         readonly IntPtr statusWindow;
         volatile bool halted,show;
+        int routeHint;
         volatile uint pid;
         public volatile bool Active,Exit,Follow;
         public ComposerLink(IntPtr status){
             statusWindow=status;
+            totals=new LocalTotals(Source.Home,Signal);
             worker=new Thread(Work){IsBackground=true,Name="Longlong composer"};
             worker.SetApartmentState(ApartmentState.MTA);worker.Start();
         }
@@ -204,6 +242,13 @@ namespace Longlong {
             if(reveal)show=true;
             if(change||reveal)wake.Set();
         }
+        void Signal(){
+            try{if(!halted)wake.Set();}catch(ObjectDisposedException){}
+        }
+        internal void RouteChanged(){
+            if(pid!=0&&Interlocked.Exchange(ref routeHint,1)==0)Signal();
+        }
+        static Obj ReportFor(Obj state){return state.Map("overview")??state.Map("preload");}
         static bool Yes(Obj state,string field){return Object.Equals(state.Value(field),true);}
         void Mark(string name,int number){
             if(!halted&&Read(statusWindow,name)!=number)Desktop.SetProp(statusWindow,"Longlong.Page"+name,new IntPtr(number));
@@ -242,9 +287,14 @@ namespace Longlong {
                         if(!current())continue;
                         Stats data=source.Get();
                         bool wasExpired=data.Primary!=null&&data.Primary.Expired,weekExpired=data.Secondary!=null&&data.Secondary.Expired;
-                        var state=page.Mount(data,current,Publish);
+                        var state=page.Mount(data,current,delegate(Obj initial){
+                            Publish(initial);
+                            totals.Poll(ReportFor(initial));
+                        });
                         int misses=0;object lastOverview=null;
                         var journal=new JournalPort();
+                        var clock=Stopwatch.StartNew();
+                        long nextRead=0,recheck=0;
                         while(current()&&state!=null){
                             Publish(state);
                             if(Active)failures=misses=0;
@@ -257,19 +307,36 @@ namespace Longlong {
                                 }catch(IOException){}catch(UnauthorizedAccessException){}
                             }
                             if(Yes(state,"exit")){Exit=true;return;}
-                            if(!show)wake.WaitOne(Yes(state,"open")?300:750);
+                            var request=ReportFor(state);
+                            int interval=Yes(state,"switching")?75:Yes(state,"open")?300:750;
+                            long now=clock.ElapsedMilliseconds;
+                            if(recheck>now)interval=(int)Math.Min(recheck-now,interval);
+                            bool pulse=!show&&page.WaitForChange(wake,interval);
                             if(!current())break;
+                            // Coalesce WAL write bursts. A notification can arrive
+                            // just before COMMIT; retry once if the ID is unchanged.
+                            bool hint=Interlocked.Exchange(ref routeHint,0)!=0;
+                            now=clock.ElapsedMilliseconds;
+                            if((hint||pulse)&&!show&&nextRead>now)Thread.Sleep((int)(nextRead-now));
+                            if(pulse){
+                                state=page.Status();
+                                if(state==null||!current())break;
+                                request=ReportFor(state);
+                            }
+                            nextRead=clock.ElapsedMilliseconds+45;
                             bool reveal=show;show=false;
                             var next=source.Get();
+                            recheck=hint&&next.Id==data.Id?clock.ElapsedMilliseconds+95:0;
                             bool expired=next.Primary!=null&&next.Primary.Expired,secondExpired=next.Secondary!=null&&next.Secondary.Expired;
                             bool change=next.Id!=data.Id||next.History!=data.History||next.Updated!=data.Updated||next.QuotaAt!=data.QuotaAt||next.State!=data.State||
                                 next.FirstAt!=data.FirstAt||next.Model!=data.Model||next.Effort!=data.Effort||
                                 next.TurnAt!=data.TurnAt||next.TurnState!=data.TurnState||
                                 expired!=wasExpired||secondExpired!=weekExpired;
                             wasExpired=expired;weekExpired=secondExpired;
-                            object overview=totals.Poll(state.Map("overview"));
-                            state=page.Update(change?next:null,reveal,ack,overview==lastOverview?null:overview,journal.Poll(state.Map("journal")));
-                            lastOverview=overview;data=next;
+                            object overview=totals.Poll(request);
+                            state=page.Update(change||Yes(state,"switching")?next:null,reveal,ack,overview==lastOverview?null:overview,journal.Poll(state.Map("journal")));
+                            if(overview!=null)lastOverview=overview;
+                            data=next;
                         }
                     }
                 }catch(Exception){ /* The independent view remains available. */ }

@@ -129,14 +129,22 @@ namespace Longlong {
                 Present(parent,client,dpi,box,sample,false,false);
                 await Task.Delay(350);
                 Assert(Desktop.GetWindowRect(hwnd,out first)&&Math.Abs(first.L-client.L-16*dpi)<=1&&Math.Abs(first.T-client.T-12*dpi)<=1,"child positioned in host coordinates");
-                await proc.StandardInput.WriteLineAsync("move");
-                Assert(await proc.StandardOutput.ReadLineAsync()=="moved","native movement completed");
-                await Task.Delay(80);
                 Desktop.RECT moved;double d;
-                Assert(Desktop.Bounds(parent,out moved,out d),"read host after movement");
-                Assert(Desktop.GetWindowRect(hwnd,out second),"read child after movement");
-                Console.WriteLine("Fixture DPI "+dpi+" host "+client.L+","+client.T+" -> "+moved.L+","+moved.T+" child "+first.L+","+first.T+" -> "+second.L+","+second.T+" attached="+(Desktop.GetParent(hwnd)==parent));
-                Assert(second.L-first.L==moved.L-client.L&&second.T-first.T==moved.T-client.T&&moved.L!=client.L&&moved.T!=client.T,"host moves the plugin in lockstep without a timer");
+                using(var tracker=new WindowMotion(delegate{},AlignWithHost)){
+                    tracker.Watch(parent);
+                    Assert(tracker.Listening,"native child observes real host position events");
+                    moved=client;d=dpi;
+                    for(int step=0;step<4;step++){
+                        var before=moved;
+                        await proc.StandardInput.WriteLineAsync("move");
+                        Assert(await proc.StandardOutput.ReadLineAsync()=="moved","native movement completed");
+                        await Task.Delay(80);
+                        Assert(Desktop.Bounds(parent,out moved,out d),"read host after movement");
+                        Assert(Desktop.GetWindowRect(hwnd,out second),"read child after movement");
+                        Console.WriteLine("Fixture DPI "+dpi+" host "+client.L+","+client.T+" -> "+moved.L+","+moved.T+" child "+first.L+","+first.T+" -> "+second.L+","+second.T+" attached="+(Desktop.GetParent(hwnd)==parent));
+                        Assert(second.L-first.L==moved.L-client.L&&second.T-first.T==moved.T-client.T&&moved.L!=before.L&&moved.T!=before.T,"host moves the plugin in lockstep without a timer");
+                    }
+                }
                 Assert(await Eval(Api+".status().companions.count")=="4","WebView survives reparenting");
                 Hide();await Task.Delay(130);Present(parent,moved,d,box,sample,false,true);await Task.Delay(350);
                 Assert(Ready&&OnScreen&&Open&&Desktop.GetParent(hwnd)==parent,"native panel restored in place");
@@ -219,6 +227,7 @@ namespace Longlong {
         pulse=DateTime.UtcNow.AddSeconds(30);
         Present(IntPtr.Zero,rect,dpi,box,empty,false,false);
         await ExpectDom("!"+dock+".matches(':popover-open') && "+state+".overview===null","missing thread data alone does not open a home dashboard");
+        Assert(await Eval(state+".preload?.days===0")=="true","start the first report quietly on a restored thread");
         box.page="home";
         Present(IntPtr.Zero,rect,dpi,box,empty,false,false);
         await ExpectDom(dock+".matches(':popover-open') && "+state+".overview?.days===0","home asks for a local report in a native WebView");
@@ -234,6 +243,12 @@ namespace Longlong {
         await Task.Delay(150);
         Assert(await Eval(dock+".querySelector('.ovTile b').textContent")=="\"31\"","native totals delivered separately from the current thread");
         Assert(await Eval(dock+".getBoundingClientRect().bottom<579")=="true","overview stays above the input");
+        await Eval("window.baseBox="+dock+".getBoundingClientRect();"+dock+".querySelector('.ovExpand').click()");
+        await ExpectDom("((b)=>b.x===baseBox.x&&b.y===baseBox.y&&b.width>=baseBox.width&&b.bottom<579)("+dock+".getBoundingClientRect()) && !"+state+".open","native home expands from the same corner without opening a dialog");
+        box.page="thread";Present(IntPtr.Zero,rect,dpi,box,empty,false,false);
+        await ExpectDom("!"+dock+".matches(':popover-open') && !"+state+".preload","native ready report rests on a thread");
+        box.page="home";Present(IntPtr.Zero,rect,dpi,box,empty,false,false);
+        await ExpectDom(dock+".matches(':popover-open') && "+dock+".querySelector('.ovTile b').textContent==='31'","native home is restored without another report");
         await Eval(dock+".querySelector('.ovDiary').click()");
         await ExpectDom(shadow+".querySelector('.jPaper').offsetWidth>0 && "+shadow+".querySelectorAll('.jHours span').length===24","daily journal and hour chart in native WebView");
         await Eval(shadow+".querySelector('.jEditButton').click()");

@@ -143,6 +143,14 @@ namespace Longlong {
             if(attached){left-=r.L;top-=r.T;}
             SetWindowPos(hwnd,IntPtr.Zero,left,top,w,h,0x0010|0x0004|0x0200);
         }
+        internal static void AlignChild(IntPtr child,double dpi,double x,double y){
+            // User32 has already moved the child along with its parent. WPF's
+            // next layered paint may still use the old screen coordinates.
+            // Revalidate the frame even if GetWindowRect currently looks right.
+            const uint noSize=1,noZOrder=4,noActivate=16,frameChanged=32,noOwnerOrder=512;
+            SetWindowPos(child,IntPtr.Zero,(int)Math.Round(x*dpi),(int)Math.Round(y*dpi),0,0,
+                noSize|noZOrder|noActivate|frameChanged|noOwnerOrder);
+        }
         [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd,uint command);
         internal static void FloatWithOwner(Window window,IntPtr target,bool active){
             if(window.Topmost==active)return;
@@ -182,6 +190,7 @@ namespace Longlong {
         [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread,ref GuiState state);
         readonly WindowEvent receive;
         readonly Action changed;
+        readonly Action<IntPtr,double> reposition;
         readonly Stopwatch clock=Stopwatch.StartNew();
         IntPtr host,motion,location;
         uint ownerThread;
@@ -189,7 +198,7 @@ namespace Longlong {
         Desktop.RECT previous;
         double scale;
         long resumeAt,checkAfter;
-        public WindowMotion(Action update){changed=update;receive=Observe;}
+        public WindowMotion(Action update,Action<IntPtr,double> align=null){changed=update;reposition=align;receive=Observe;}
         internal bool Listening {get{return motion!=IntPtr.Zero&&location!=IntPtr.Zero;}}
         public void Watch(IntPtr window){
             if(host==window)return;
@@ -215,9 +224,11 @@ namespace Longlong {
             }
         }
         internal void Sample(Desktop.RECT box,double dpi) {
-            bool same=known&&previous.L==box.L&&previous.T==box.T&&previous.R==box.R&&previous.B==box.B&&Math.Abs(scale-dpi)<.001;
+            bool moved=previous.L!=box.L||previous.T!=box.T;
+            bool same=known&&!moved&&previous.R==box.R&&previous.B==box.B&&Math.Abs(scale-dpi)<.001;
             previous=box;scale=dpi;
             if(!known||same){known=true;return;}
+            if(moved&&reposition!=null)reposition(host,dpi);
             resumeAt=clock.ElapsedMilliseconds+75;
             if(!moving)changed();
         }

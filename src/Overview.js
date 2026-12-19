@@ -18,11 +18,13 @@
   if(layer)dock.setAttribute('popover','manual');
   api.lightRim(dock);
   const card=el('div','overviewCard',dock);
-  const peek=button(dock,'overviewPeek','展开本机总统计',api.expand);
+  const peek=button(dock,'overviewPeek','展开本机总统计',toggleWidth);
   icon(peek,'chart');el('b','',peek,'本机总统计');
   const peekCount=el('span','',peek);
   el('span','spacer',peek);icon(peek,'expand');
-  let tab=0,project=0,days=0,expanded=false,landing=false,info=null,available=false,lastReport=null;
+  let tab=0,project=0,days=0,expanded=false,landing=false,info=null,available=false;
+  let wide=false,compactWidth=0,motion=null,painted=false;
+  const reports=new Map();
   let fromCenter=false,refresh=0,pending=false,book=0,timer=0;
   const net=()=>!!prefs().homeNet;
   const metric=u=>Math.max(0,(u?.tokens||0)-(net()?u?.cached||0:0));
@@ -42,7 +44,8 @@
   const rangeButtons=[0,30,7].map(n=>button(ranges,'',n?'最近 '+n+' 天':'全部时间',()=>{
     if(n!==days){days=n;requestUpdate()}
   },n?n+' 天':'全部'));
-  const expand=button(bar,'icon ovExpand','展开本机总统计',api.expand);icon(expand,'expand');
+  const expand=button(bar,'icon ovExpand','展开本机总统计',toggleWidth);icon(expand,'expand');
+  attr(expand,{'aria-expanded':false});attr(peek,{'aria-expanded':false});
   const controls=el('div','ovControls',card);
   const scope=attr(el('div','ovGroup ovScope',controls),{role:'group','aria-label':'Token 统计方式'});
   const metrics=['总量','扣缓存'].map((name,i)=>button(scope,'',i?'只扣除已记录的缓存输入，不能据此推算账单':'包含缓存输入的总用量',()=>{
@@ -61,7 +64,7 @@
   icon(twin,'sidebar');const twinText=el('span','',twin);
   const sync=button(controls,'ovAux ovSync','刷新本机记录',()=>{
     if(pending)return;
-    refresh++;pending=true;render();report();schedule();
+    refresh++;reports.clear();pending=true;render();report();schedule();
   });
   icon(sync,'reset');const syncLabel=el('span','',sync,'刷新');
   const note=attr(el('div','ovLoading',card),{role:'status'});
@@ -152,7 +155,9 @@
   }
   function escape(){
     if(journal.active){backPage();return true}
-    return tab===1&&(expanded||available)&&modelPlot.escape();
+    if(tab===1&&(expanded||available)&&modelPlot.escape())return true;
+    if(wide&&available){toggleWidth();return true}
+    return false;
   }
   function inspect(n){
     if(!items.length)return;
@@ -295,11 +300,10 @@
       }
     },Math.max(1500,60025-Date.now()%60000));
   }
-  function matches(value){
-    return value?.days===days&&value.project===project&&(value.archived??true)===archive()&&(value.refresh||0)===refresh;
-  }
+  function query(){return {project,days,archived:archive(),refresh}}
+  function key(q){return [q.days,q.project,q.archived??true,q.refresh||0].join('/')}
   function render(){
-    if(!info&&matches(lastReport))info=lastReport;
+    painted=true;
     const reading=journal.active&&expanded;
     bar.hidden=controls.hidden=footer.hidden=reading;
     card.toggleAttribute('data-twin',prefs().homeTwin!==false);
@@ -349,16 +353,26 @@
     if(tab===2)drawLimits(limits,false);
   }
   function requestUpdate(){
-    info=null;modelPlot.clear();journal.end();render();report();schedule();
+    info=reports.get(key(query()))||null;modelPlot.clear();journal.end();render();report();schedule();
   }
   function receive(value){
-    lastReport=value;
-    if(!matches(value))return;
+    if((value.refresh||0)!==refresh)return;
+    const id=key(value);
+    const previous=reports.get(id);
+    if(previous&&previous.recorded_ms>value.recorded_ms)return;
+    if(value.state==='ready'){
+      reports.delete(id);reports.set(id,value);
+      if(reports.size>6)reports.delete(reports.keys().next().value);
+    }
+    if(id!==key(query()))return;
     pending=false;
     if(journal.active&&value.state!=='ready'){if(journal.posting)return;journal.end()}
+    const first=!info;
     info=value;render();schedule();
+    if(first&&!expanded&&!available)report();
   }
   function conceal(){
+    stopMotion();
     if(homeHost)homeHost.remove();
     else if(dock.matches(':popover-open'))dock.hidePopover();
   }
@@ -368,7 +382,7 @@
     expand.hidden=expanded;
     if(expanded){fromCenter=center;panel.append(card);card.hidden=false;render()}
     else{
-      journal.end();modelPlot.clear();updateHeader();clock();
+      journal.end();updateHeader();clock();painted=false;
       if(card.parentNode!==dock)dock.append(card);
     }
   }
@@ -380,7 +394,12 @@
     panel.style.transformOrigin='center';
   }
   function request(){
-    return expanded||available?{project,days,archived:archive(),refresh}:null;
+    return expanded||available?query():null;
+  }
+  // Warm the first report once, even when Codex restores a conversation.
+  // A dormant home page never starts the periodic refresh loop.
+  function preload(){
+    return prefs().dashboard&&!info&&!expanded&&!available?query():null;
   }
   const homeKinds=new Set(['home','new','landing','start','centered-home']);
   const homeContainers='[class~="group/home-composer-layout"],[class~="group/work-home-content"],.home-composer-anchor,[class~="sm:home-composer-centered"]';
@@ -393,11 +412,13 @@
   // On a cold thread load Codex can leave the old composer mounted until
   // the new page is ready. Only a plain activation of a conversation counts.
   function navigate(e){
-    if(!landing||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing)return;
+    if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing)return;
     if(e.type==='keydown'?e.key!=='Enter'||e.repeat:e.button!==0)return;
     const action=e.target.closest?.('button,a,[role="button"],[role="menuitem"]');
     if(!action?.matches('[data-app-action-sidebar-thread-row],a[href^="/local/"]')||
         action.matches('[disabled],[aria-disabled="true"]'))return;
+    api.activating(action);
+    if(!landing)return;
     departing=current;
     leave();
     // If the host cancels navigation (e.g. a confirmation), allow the
@@ -412,8 +433,8 @@
     listen(document,'click',navigate,true);
     listen(document,'keydown',navigate,true);
   }
-  function homePage(anchor){
-    if(!prefs().dashboard||!anchor?.isConnected||anchor.closest(blocked))return null;
+  function homePage(anchor,surfaceOnly=false){
+    if((!surfaceOnly&&!prefs().dashboard)||!anchor?.isConnected||anchor.closest(blocked))return null;
     const root=anchor.closest('[data-codex-composer-root]');
     const placed=anchor.closest('[data-composer-placement]');
     const placement=root?.getAttribute('data-composer-placement')??placed?.getAttribute('data-composer-placement');
@@ -426,7 +447,7 @@
     const container=anchor.closest(homeContainers);
     if(departing===anchor||!container&&!homeKinds.has(placement))return null;
     // A model refresh alone must not discard an open journal editor.
-    if(!expanded&&!blank&&!(d.selection==='current'&&!d.updated_ms&&!d.turn?.state&&homeKinds.has(placement)))return null;
+    if(!surfaceOnly&&!expanded&&!blank&&!(d.selection==='current'&&!d.updated_ms&&!d.turn?.state&&homeKinds.has(placement)))return null;
     return container||root||placed;
   }
   const branch=new Set();
@@ -457,11 +478,42 @@
     const dismiss=expanded&&!fromCenter;
     landing=available=false;conceal();
     if(dismiss)api.dismiss();
-    if(!expanded){info=null;project=days=tab=0;modelPlot.clear()}
     clock();report();
   }
   function checkRoute(){
     if((landing||available||expanded&&!fromCenter)&&!homePage(current))leave();
+  }
+  function stopMotion(){
+    if(!motion)return;
+    motion.reveal.cancel();motion.arrow.cancel();motion=null;
+  }
+  function toggleWidth(){
+    if(!available||expanded||!current)return;
+    const before=motion?motion.from+(motion.to-motion.from)*(motion.reveal.effect.getComputedTiming().progress||0):dock.offsetWidth;
+    stopMotion();wide=!wide;
+    const title=wide?'收起本机总统计':'展开本机总统计';
+    attr(expand,{title,'aria-label':title,'aria-expanded':wide});
+    attr(peek,{'aria-expanded':wide});
+    expand.replaceChildren();icon(expand,wide?'shrink':'expand');
+    dock.scrollTop=0;
+    // Only reveal the new right edge. The heading, origin and left grid
+    // stay in the same layout and the content is never scaled like an image.
+    if(wide)layout(current,false);
+    const full=dock.offsetWidth,to=wide?full:compactWidth;
+    const animate=prefs().motion!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(animate&&Math.abs(to-before)>2&&dock.animate){
+      const timing={duration:210,easing:'cubic-bezier(.2,.68,.22,1)'};
+      const mask=n=>'inset(-32px '+(full-n)+'px -32px -32px round 17px)';
+      const reveal=dock.animate([{clipPath:mask(before)},{clipPath:mask(to)}],timing);
+      const arrow=expand.animate([{transform:'translateX('+(before-full)+'px)'},{transform:'translateX('+(to-full)+'px)'}],timing);
+      motion={from:before,to,reveal,arrow};
+      reveal.finished.then(()=>{
+        if(motion?.reveal!==reveal)return;
+        stopMotion();
+        if(available&&!wide){layout(current,false);if(!peek.hidden)peek.focus({preventScroll:true})}
+      },()=>{});
+    }else if(!wide)layout(current,false);
+    (peek.hidden?expand:peek).focus({preventScroll:true});
   }
   function layout(anchor,open){
     watchRoute(anchor);
@@ -478,14 +530,30 @@
     const surface=anchor.closest('[data-composer-surface-variant]')||anchor;
     const root=anchor.closest('[data-codex-composer-root]');
     const rect=surface.getBoundingClientRect();
-    const width=Math.round(Math.min(prefs().homeTwin&&rect.width>=925?1016:692,rect.width,innerWidth-20));
-    const left=Math.max(10,Math.min(innerWidth-width-10,Math.round((rect.left+rect.right-width)/2)));
-    let start=layer?12:56;
+    const pane=surface.closest('[data-app-shell-main-pane]')||document.body;
+    const edge=pane.getBoundingClientRect();
+    // The editor can still have its previous minimum width while a file
+    // pane is opening. Its rectangle must never override the pane edges.
+    let left=Math.max(10,Math.round(rect.left+Math.max(0,(rect.width-1040)/2)));
+    let right=innerWidth-10;
+    if(pane!==document.body&&edge.width>0){
+      left=Math.max(left,Math.ceil(edge.left+12));
+      right=Math.min(right,edge.right-12);
+    }
+    // Some Codex layouts clip their own landing column, or have an open
+    // file pane. Stay inside that boundary, including at non-integer zoom.
+    if(!layer)for(let n=page;n&&n!==pane&&n!==document.body;n=n.parentElement){
+      if(getComputedStyle(n).overflowX==='visible')continue;
+      const box=n.getBoundingClientRect();
+      if(box.width>0){left=Math.max(left,Math.ceil(box.left));right=Math.min(right,box.right)}
+    }
+    const width=Math.min(1040,Math.floor(right-left));
+    compactWidth=Math.min(width,Math.round(Math.min(676,Math.max(445,Math.min(510,width*.85),width*.68))));
+    let start=layer?12:Math.max(56,pane!==document.body&&edge.height>0?Math.ceil(edge.top+10):0);
     const band=root?.getBoundingClientRect();
     let floor=Math.min(rect.top,api.floor()??rect.top,band?.top>0&&rect.top-band.top<130?band.top:rect.top)-15;
     // Reserve the app's own heading and workspace bar. Read rectangles only.
     if(!layer){
-      const pane=surface.closest('[data-app-shell-main-pane]')||document.body;
       for(const node of pane.querySelectorAll('h1,h2,[role=heading],[data-composer-workspace],[data-workspace-selector],[data-composer-project]')){
         const b=node.getBoundingClientRect();
         if(node.closest('aside,nav,[aria-hidden=true]')||b.width<1||b.height<1||b.right<left||b.left>left+width||b.top>=floor||b.bottom<=start)continue;
@@ -497,27 +565,36 @@
     const canFit=width>=200&&room>=44;
     if(available!==canFit){available=canFit;report();clock()}
     if(!canFit)return conceal();
-    const size=room<239||width<426?'peek':room<402||width<490?'mini':room<543?'short':'full';
+    const stretch=wide||!!motion;
+    const target=stretch?width:compactWidth;
+    const size=stretch?room<543?'short':'full':room<239||target<426?'peek':room<402||target<490?'mini':room<543?'short':'full';
     dock.dataset.size=size;
-    dock.toggleAttribute('data-roomy',rect.width>=925&&innerWidth>=945);
-    dock.toggleAttribute('data-spark',size==='mini'&&width>=465&&room>=329);
-    dock.toggleAttribute('data-note',size==='short'&&room>=467);
+    dock.toggleAttribute('data-low',room<195);
+    dock.toggleAttribute('data-stretch',stretch);
+    dock.toggleAttribute('data-roomy',stretch&&width>=756);
+    dock.style.setProperty('--ov-compact',compactWidth+'px');
+    dock.toggleAttribute('data-spark',size==='mini'&&target>=465&&room>=329);
+    dock.toggleAttribute('data-note',size==='short'&&(stretch||room>=467));
     peek.hidden=size!=='peek';card.hidden=!peek.hidden;
     const mount=homeHost?homeHost.parentNode!==page:!dock.matches(':popover-open');
     if(mount&&homeHost)page.append(homeHost);
     const origin=homeHost?.getBoundingClientRect()||{left:0,top:0};
-    Object.assign(dock.style,{width:width+'px',left:(left-origin.left)+'px',maxHeight:room+'px',top:(start-origin.top)+'px'});
-    if(mount){render();if(layer)dock.showPopover()}
-    const extra=room-dock.offsetHeight;
-    dock.style.top=(Math.round(start+Math.min(Math.max(0,extra/2),52))-origin.top)+'px';
+    const inset=Math.round(Math.min(Math.max(0,(room-585)/2),48));
+    Object.assign(dock.style,{width:target+'px',left:(left-origin.left)+'px',maxHeight:(room-inset)+'px',top:(start+inset-origin.top)+'px'});
+    if(mount){
+      if(!painted)render();
+      else if(info?.state==='ready'&&tab!==1)drawLimits(tab===0?glance:limits,tab===0);
+      if(layer)dock.showPopover();
+    }
   }
-  function detach(){watchRoute(null);conceal();available=landing=false;info=null;clock()}
-  function dispose(){endNavigation();routeWatch.disconnect();if(timer)clearTimeout(timer);journal.dispose()}
+  function detach(){watchRoute(null);conceal();available=landing=false;clock()}
+  function dispose(){endNavigation();stopMotion();routeWatch.disconnect();reports.clear();if(timer)clearTimeout(timer);journal.dispose()}
   function journalRequest(){return journal.request(expanded||available)}
   function receiveJournal(entry){
     journal.receive(entry);
     if(entry?.book&&info?.state==='ready'&&!journal.active&&tab===0&&selected>=0)inspect(selected);
   }
   return {homeHost,get expanded(){return expanded},get fromCenter(){return fromCenter},
-    request,receive,journalRequest,receiveJournal,checkRoute,layout,mode,position,detach,escape,dispose};
+    request,preload,receive,journalRequest,receiveJournal,checkRoute,homeSurface:anchor=>!!homePage(anchor,true),
+    layout,mode,position,detach,escape,dispose};
 })

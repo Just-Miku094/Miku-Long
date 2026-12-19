@@ -81,7 +81,15 @@ namespace Longlong {
             History=next;
         }
         // The per-request series only goes to the local display, never to MCP.
-        internal object DisplayData() { return new {summary=PublicData(),trend=History}; }
+        // Pair a report with an active local sidebar row in the isolated UI.
+        // This extra discriminator supplements the short suffix (collisions
+        // are possible). It is never accepted by Source or returned by MCP.
+        internal uint RouteTag() {
+            uint tag=2166136261;
+            foreach(char c in Id)tag=unchecked((tag^c)*16777619);
+            return tag;
+        }
+        internal object DisplayData() { return new {summary=PublicData(),trend=History,routeTag=RouteTag()}; }
         public long Total=-1, Input=-1, Cached=-1, Output=-1, Reasoning=-1, Context=-1, Window=-1;
         public long Updated, QuotaAt, SpeedTokens=-1, SpeedMs;
         public long RecentInput=-1,RecentCached=-1,RecentOutput=-1,RecentReasoning=-1,FirstMs=-1,FirstAt;
@@ -256,19 +264,28 @@ namespace Longlong {
 
     internal sealed class RolloutReader {
         const int Block=65536, MaxLine=196608, Initial=524288;
-        readonly byte[] block=new byte[Block], row=new byte[MaxLine];
+        byte[] block,row;
         string path;
-        long offset;
+        long offset,modified,created;
         int length;
         bool skip;
         UsageParser parser=new UsageParser();
         void Reset(long from) {
             offset=from; length=0; skip=from>0; parser=new UsageParser();
         }
+        // Keep just the parser and a resumable position. Re-read an unfinished
+        // line on return instead of retaining any raw buffers for idle threads.
+        internal void Park() {
+            if(!skip)offset-=length;
+            length=0;block=row=null;
+        }
         public Stats Read(string file) {
             using(var s=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete,Block,FileOptions.SequentialScan)) {
                 long end=s.Length;
-                if(!String.Equals(file,path,StringComparison.OrdinalIgnoreCase) || end<offset || end-offset>Initial*2) {
+                var meta=new FileInfo(file);
+                long write=meta.LastWriteTimeUtc.Ticks,birth=meta.CreationTimeUtc.Ticks;
+                if(!String.Equals(file,path,StringComparison.OrdinalIgnoreCase) || end<offset || end-offset>Initial*2 ||
+                    birth!=created || (end==offset && write!=modified)) {
                     path=file;
                     long size=Initial;
                     do {
@@ -282,6 +299,7 @@ namespace Longlong {
                         size*=4;
                     } while(true);
                 } else if(end>offset) ReadUntil(s,end);
+                modified=write;created=birth;
                 return parser.Data.Copy();
             }
         }
@@ -316,6 +334,7 @@ namespace Longlong {
             }
         }
         void ReadUntil(Stream stream,long end) {
+            if(block==null){block=new byte[Block];row=new byte[MaxLine];}
             stream.Position=offset;
             while(offset<end) {
                 int n=stream.Read(block,0,(int)Math.Min(Block,end-offset));

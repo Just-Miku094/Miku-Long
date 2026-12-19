@@ -25,10 +25,12 @@ namespace Longlong {
         DateTime scanned,computed;
         string current;
         object published;
+        readonly Action ready;
 
-        internal LocalTotals(string root){
+        internal LocalTotals(string root,Action ready=null){
             home=Path.GetFullPath(root);
             source=new Source(home);
+            this.ready=ready;
         }
         internal object Poll(Obj request){
             if(request==null)return null;
@@ -53,6 +55,7 @@ namespace Longlong {
                             result=new {days=days,project=project,archived=archived,refresh=refresh,state="unavailable"};
                         }
                         lock(gate){published=result;current=key;lastRefresh=refresh;busy=false;computed=DateTime.UtcNow;}
+                        if(ready!=null)ready();
                     });
                 }
                 return current==key?published:null;

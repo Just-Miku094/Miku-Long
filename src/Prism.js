@@ -6,7 +6,7 @@
   if (layer ? (window!==window.top||location.href!=='about:blank'||!window.chrome?.webview) : !testing&&!composerPage) return {active:false};
   if (globalThis[key]) globalThis[key].dispose();
   const defaults={theme:'auto',hue:'blue',design:'prism',style:'vial',dock:'auto',mount:'native',compact:false,material:matchMedia('(prefers-reduced-transparency: reduce)').matches?'mist':'glass',motion:true,speed:true,cache:true,quota:true,threshold:85,centerWidth:432,dashboard:true,homeArchived:true,homeNet:false,homeTwin:true,journalMode:'local',journalModel:'',journalFollow:''};
-  const unpack=value=>value?.summary?{...value.summary,trend:value.trend}:value;
+  const unpack=value=>value?.summary?{...value.summary,trend:value.trend,routeTag:value.routeTag}:value;
   let prefs={...defaults,...initial}, data=unpack(first), disposed=false, changed=false, exit=false, center=null;
   if(!['plain','mist','glass'].includes(prefs.material))prefs.material=defaults.material;
   let anchor=null, currentRow=null, editor=null, scheduled=0, open=false, settings=false, petPage=false, lastUpdate=Date.now(), lastInput=null;
@@ -40,6 +40,7 @@
       pets:'M5 10Q3 5 7 4q3 0 3 4c0 3-3 4-5 2ZM14 8q0-4 3-4 4 1 2 6c-2 2-5 1-5-2ZM8 14q4-6 8 0 7 7 0 7-4-2-8 0-7 0 0-7ZM3 12l1 2m17-2-1 2',
       pulse:'M2 12h5l3-8 4 16 3-8h5',
       expand:'M14 4h6v6M20 4l-7 7M4 14v6h6m-6 0 7-7',
+      shrink:'M20 10h-6V4m0 6 7-7M10 20v-6H4m6 0-7 7',
       chart:'M4 20V5m0 15h16M9 16v-4m5 4V5m5 11V9',
       clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l3 2',
       next:'m9 6 6 6-6 6',prev:'m15 6-6 6 6 6',
@@ -429,7 +430,7 @@
   const overview=createOverview({shadow,panel,layer,el,attr,css,button,listen,icon,report,schedule,num,pct,short,time,windowName,humanModel,
     update,lightRim,createJournal,createWriter,createModelPlot,lines,sticker:(canvas,key)=>companions?.sticker(canvas,key),
     prefs:()=>prefs,data:()=>data,expand:()=>show('overview'),close:()=>close(true),dismiss:()=>close(false),back:()=>show('center'),
-    floor:()=>companions?.floor()});
+    activating,floor:()=>companions?.floor()});
   center=createCenter({panel,options,petOptions,layer,el,attr,button,listen,icon,defaults,overview:()=>show('overview'),
     num,pct,short,time,tone,humanModel,windowName,update,prefs:()=>prefs,data:()=>data,
     select:page=>show('center',page,center.pinned),small:()=>show(false),close:()=>close(true),position});
@@ -640,7 +641,101 @@
   listen(window,'resize',schedule);
   if(window.visualViewport)listen(window.visualViewport,'resize',schedule);
   const watch=new ResizeObserver(schedule);
+  let watchedPane=null;
   const changes=new MutationObserver(schedule);
+  // Keep only display snapshots. A sidebar marker can choose a previously
+  // received snapshot, never a path or thread for the native reader to open.
+  const recent=new Map();
+  const rowSelector='[data-app-action-sidebar-thread-row]';
+  const activeSelector=rowSelector+'[data-app-action-sidebar-thread-active="true"]';
+  const emptyHome={selection:'none',thread_suffix:'',status:'请在 Codex 打开本地会话'};
+  let nav=null,expected=null,homeView=false,confirmBy=0;
+  const keyOf=d=>d?.selection==='current'&&d.thread_suffix&&Number.isInteger(d.routeTag)?d.thread_suffix+'/'+d.routeTag:null;
+  function activeKey(){
+    const row=nav?.querySelector(activeSelector);
+    const id=row?.getAttribute('data-app-action-sidebar-thread-id')?.match(/^local:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i)?.[1]?.toLowerCase();
+    if(!id)return null;
+    // Same discriminator as Stats.RouteTag(). Never export the sidebar ID.
+    let tag=2166136261;
+    for(let i=0;i<id.length;i++)tag=Math.imul(tag^id.charCodeAt(i),16777619)>>>0;
+    return id.slice(-8)+'/'+tag;
+  }
+  function remember(d){
+    const k=keyOf(d);
+    if(!k)return;
+    recent.delete(k);
+    if(d.updated_ms||d.context?.used!=null)recent.set(k,d);
+    if(recent.size>12)recent.delete(recent.keys().next().value);
+  }
+  function resume(k){
+    const saved=recent.get(k);
+    if(!saved)return {selection:'current',status:'正在读取本地会话用量'};
+    remember(saved);
+    const limits={...saved.limits};
+    for(const name of ['primary','secondary']){
+      const q=limits[name];
+      if(q?.resets_at&&q.resets_at*1000<=Date.now())limits[name]={...q,remaining_percent:null,expired:true};
+    }
+    return {...saved,limits};
+  }
+  function watchSidebar(node){
+    if(nav===node)return;
+    selection.disconnect();nav=node;
+    if(nav)selection.observe(nav,{subtree:true,childList:true,attributes:true,attributeFilter:[
+      'data-app-action-sidebar-thread-active','data-app-action-sidebar-thread-id']});
+  }
+  function activating(action){
+    // A new sidebar can replace the one that we observed at startup.
+    // Wait for actual selection before changing the displayed counters.
+    if(action.closest('nav'))watchSidebar(action.closest('nav'));
+    confirmBy=Date.now()+750;
+    report();schedule();
+  }
+  function syncRoute(body){
+    if(layer||!body?.isConnected)return;
+    if(!nav?.isConnected)watchSidebar(document.querySelector('nav '+activeSelector)?.closest('nav')||
+        document.querySelector('nav '+rowSelector)?.closest('nav'));
+    const home=overview.homeSurface(body);
+    const target=home?null:activeKey();
+    if(homeView===home&&expected===target)return;
+    const entering=home&&!homeView;
+    homeView=home;expected=target;
+    if(!target&&!home)confirmBy=Date.now()+750;
+    report();
+    if(entering&&keyOf(data)){
+      data=emptyHome;confirmBy=Date.now()+1500;
+    }else if(target&&target!==keyOf(data)){
+      data=resume(target);confirmBy=Date.now()+1500;
+    }else return;
+    refresh();
+  }
+  const selection=new MutationObserver(records=>{
+    if(records.some(r=>r.type==='attributes'||[...r.addedNodes,...r.removedNodes].some(n=>
+      n.nodeType===1&&(n.matches(rowSelector)||n.querySelector(activeSelector))))){
+      syncRoute(anchor);schedule();
+    }
+  });
+  function accept(value){
+    const next=unpack(value),k=keyOf(next);
+    if(!layer){
+      remember(next);
+      syncRoute(anchor);
+      // Delayed commits (including A -> B -> C) must not paint a different
+      // local conversation over the active row. An unmarked view falls
+      // back to the verified native selection.
+      if(k&&(homeView&&next.updated_ms||expected&&expected!==k))return false;
+      if(expected&&!k&&Date.now()<confirmBy)return false;
+      confirmBy=0;
+    }
+    data=next;return true;
+  }
+  if(!layer)remember(data);
+  // There can be a gap between removing one React composer and mounting
+  // its successor. Observe insertions only during that gap, not message edits.
+  const mounting=new MutationObserver(records=>{
+    if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&
+        (n.matches('[data-codex-composer]')||n.querySelector('[data-codex-composer]')))))schedule();
+  });
   const colors=new MutationObserver(()=>theme());
   colors.observe(document.documentElement,{attributes:true,attributeFilter:['class','style','data-theme']});
   function schedule(){
@@ -718,12 +813,22 @@
     const candidates=[...document.querySelectorAll('[data-codex-composer][contenteditable="true"]')].filter(e=>e.clientWidth>120 && e.getBoundingClientRect().bottom>0);
     const main=candidates.find(e=>e===document.activeElement)||candidates.sort((a,b)=>b.getBoundingClientRect().bottom-a.getBoundingClientRect().bottom)[0];
     const rows=main?.closest('[data-composer-rows]'),body=rows?.closest('[data-composer-body]');
-    if(!body || rows.parentNode!==body || body.getBoundingClientRect().width<140){editor=null;anchor=null;currentRow=null;watch.disconnect();changes.disconnect();return detach()}
+    if(!body || rows.parentNode!==body || body.getBoundingClientRect().width<140){
+      editor=null;anchor=null;currentRow=null;watch.disconnect();changes.disconnect();
+      mounting.observe(document.body,{childList:true,subtree:true});
+      if(body)watch.observe(body);
+      return detach();
+    }
+    mounting.disconnect();syncRoute(body);
     const lead=rows.querySelector('[data-composer-leading-controls]'),trail=rows.querySelector('[data-composer-trailing-controls]');
     const row=lead?.parentNode;
-    if(main!==editor || anchor!==body || row!==currentRow){
+    const pane=body.closest('[data-app-shell-main-pane]');
+    if(main!==editor || anchor!==body || row!==currentRow || pane!==watchedPane){
+      if(main!==editor&&lastPayload&&!expected&&!homeView){confirmBy=Date.now()+750;report()}
       watch.disconnect();changes.disconnect();editor=main;anchor=body;currentRow=row;
       watch.observe(body);watch.observe(rows);
+      watchedPane=pane;
+      if(pane)watch.observe(pane);
       if(row)watch.observe(row);
       for(const el of rows.querySelectorAll('button')) watch.observe(el);
       changes.observe(rows,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-expanded','data-state','data-composer-rows']});
@@ -758,17 +863,19 @@
   function dispose(){
     if(disposed)return;disposed=true;
     clearInterval(watchdog);scope.abort();watch.disconnect();changes.disconnect();colors.disconnect();
+    mounting.disconnect();selection.disconnect();recent.clear();
     if(scheduled)cancelAnimationFrame(scheduled);
     detach();overview.dispose();companions?.dispose();delete globalThis[key];
   }
   function status(){
-    return {active:host.isConnected && Boolean(host.offsetWidth),focused:document.hasFocus(),placement:host.dataset.placement||'none',open,overview:overview.request(),journal:overview.journalRequest(),center:center.active?center.page:null,settings:settings&&open,petPage:petPage&&open,companions:companions?.status(),exit,changed,revision,prefs:changed?prefs:null,available:!!document.querySelector('[data-codex-composer]')};
+    return {active:host.isConnected && Boolean(host.offsetWidth),focused:document.hasFocus(),placement:host.dataset.placement||'none',open,
+      switching:Date.now()<confirmBy,overview:overview.request(),preload:overview.preload(),journal:overview.journalRequest(),center:center.active?center.page:null,settings:settings&&open,petPage:petPage&&open,companions:companions?.status(),exit,changed,revision,prefs:changed?prefs:null,available:!!document.querySelector('[data-codex-composer]')};
   }
   function tick(payload,request,saved,totals,entry){
     lastUpdate=Date.now();
     if(saved===revision)changed=false;
     if(exit)return status();
-    if(payload){data=unpack(payload);overview.checkRoute()}
+    if(payload){if(accept(payload))overview.checkRoute();else payload=null}
     if(!host.isConnected||!editor?.isConnected)layout();
     else if(!open&&(payload||overview.request()))schedule();
     if(payload)refresh();
@@ -787,14 +894,18 @@
     companions?.supply(batch);
     return status();
   }
-  // The stand-alone WebView contains only local plugin UI. Coalesce changes
-  // from a single gesture into one save and send no editor or page data.
+  // Coalesce each gesture. The isolated composer binding takes only an
+  // empty wake-up pulse. The worker still reads its own verified selection.
   function report(){
-    if(!layer||queued||disposed)return;
+    if(queued||disposed)return;
     queued=true;
     queueMicrotask(()=>{
       queued=false;
-      if(!disposed)layer.report({open,exit,overview:overview.request(),journal:overview.journalRequest(),revision,prefs:changed?prefs:null});
+      if(disposed)return;
+      if(layer)layer.report({open,exit,overview:overview.request(),preload:overview.preload(),journal:overview.journalRequest(),revision,prefs:changed?prefs:null});
+      else if(typeof globalThis.__longlongMeterWake2==='function'){
+        try{globalThis.__longlongMeterWake2('')}catch{ /* connection was closed */ }
+      }
     });
   }
   globalThis[key]={tick,dispose,status,pictures};

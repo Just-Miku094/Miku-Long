@@ -156,6 +156,7 @@ namespace Longlong {
                 if(disposed||Failed)return;
                 var status=Json.Parse(result);
                 if(status==null||status.Str("error")!=null||Object.Equals(status.Value("active"),false)){Fail("Scene "+status.Str("error")+" "+status.Str("trace"));return;}
+                overviewRequest=status.Map("overview")??status.Map("preload");
                 loaded=true;loading=false;
                 Mark("Ready",1);
                 Send(new {scene=Json.Parse(SceneJson()),usage=data.DisplayData()});
@@ -196,7 +197,8 @@ namespace Longlong {
                     Mark("Carry",Object.Equals(report.Value("carry"),true)?1:0);Mark("Falling",(int)report.Number("falling",0));
                 }
                 var state=message.Map("state");if(state==null)return;
-                overviewRequest=state.Map("overview");journalRequest=state.Map("journal");
+                overviewRequest=state.Map("overview")??state.Map("preload");journalRequest=state.Map("journal");
+                if(overviewRequest!=null)pulse=DateTime.MinValue;
                 if(state.Map("prefs")!=null){
                     bool native=state.Map("prefs").Str("mount")!="follow";
                     if(native!=preferNative){preferNative=native;rejected=IntPtr.Zero;nextSurfaceCheck=DateTime.MinValue;}
@@ -290,8 +292,9 @@ namespace Longlong {
                     Send(new {scene=stamp==lastBox?null:Json.Parse(stamp),typed=scene.typing,
                         overview=overview==lastOverview?null:overview,journal=test?null:journal.Poll(journalRequest),
                         usage=updated?data.DisplayData():null,command=pendingClose?"close":show?"show":null,inspect=poll});
-                    lastOverview=overview;pendingClose=show=false;
-                    if(poll){pulse=DateTime.UtcNow.AddMilliseconds(800);previousUsage=current;}
+                    if(overview!=null)lastOverview=overview;
+                    pendingClose=show=false;
+                    if(poll){pulse=DateTime.UtcNow.AddMilliseconds(overviewRequest!=null&&overview==null?120:800);previousUsage=current;}
                     lastBox=stamp;
                 }
                 return !Failed;
@@ -299,6 +302,10 @@ namespace Longlong {
         }
         internal void Foreground(bool focused){
             if(!test&&!disposed&&!Lost&&!attached)Desktop.FloatWithOwner(window,owner,focused);
+        }
+        internal void AlignWithHost(IntPtr handle,double dpi){
+            if(!attached||disposed||Lost||!active||scene==null||handle!=owner||!window.IsVisible)return;
+            if(handle!=IntPtr.Zero&&Desktop.GetParent(hwnd)==handle)Desktop.AlignChild(hwnd,dpi,scene.left,scene.top);
         }
         internal void Hide(){
             active=false;

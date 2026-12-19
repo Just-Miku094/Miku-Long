@@ -37,6 +37,10 @@ function check(ok,reason){assert.ok(ok,reason);count++}
   const step=n=>p.clock.runFor(n)
   const loc=s=>p.locator(s)
   const tap=async s=>{await loc(s).click();await step(100)}
+  const finish=async()=>{
+    await loc('.overviewDock').evaluate(e=>e.getAnimations({subtree:true}).filter(a=>a.effect.target.matches('.overviewDock,.ovExpand')).forEach(a=>a.finish()))
+    await step(48)
+  }
   const feed=async (payload,stats,command)=>{
     const status=await p.evaluate(([d,total,cmd])=>globalThis.__longlongCodexPrism_2.tick(d,cmd,null,total),[payload,stats,command])
     await step(120);return status
@@ -111,14 +115,21 @@ function check(ok,reason){assert.ok(ok,reason);count++}
   check((await loc('.ovTile b').first().textContent())==='4'&&await loc('.ovHeat i').count()===7,'week and folder')
   check(await loc('.ovHeat').evaluate(e=>[...e.children].some(c=>c.style.getPropertyValue('--day-height')==='100%')),'chart peak belongs to selected range')
   await snap('Week')
-  await tap('.ovExpand')
-  check(await loc('.panel[data-overview]').isVisible()&&!(await loc('.overviewDock').isVisible()),'explicit expansion')
+  const compact=await loc('.overviewDock').boundingBox(),grid=await loc('.ovGrid').boundingBox()
+  const sameCard=await loc('.overviewCard').elementHandle()
+  await tap('.ovExpand');await finish()
+  const full=await loc('.overviewDock').boundingBox(),afterGrid=await loc('.ovGrid').boundingBox()
+  check(full.width>compact.width+180&&full.x===compact.x&&full.y===compact.y&&Math.abs(grid.width-afterGrid.width)<=1,
+    'same top left and grid on horizontal expansion '+JSON.stringify({compact,full,grid,afterGrid}))
+  check(await sameCard.evaluate(e=>e.isConnected&&e.parentElement.matches('.overviewDock[data-stretch]'))&&!(await status()).open,
+    'expand inside the home surface, no modal')
   check((await loc('.ovBreakdown').innerText()).includes('10,120,677')&&await loc('.ovLeft>.ovAxis').isVisible(),'expanded token breakdown and date range')
-  await snap('Large','.panel')
+  await snap('Large')
   await p.evaluate(()=>window.dispatchEvent(new Event('blur')));await step(80)
-  check((await status()).open,'expanded dashboard stays open')
-  await tap('.ovHead button[title="收起总统计"]')
-  check(await loc('.overviewDock').isVisible()&&!(await status()).open,'returns to home')
+  check(await loc('.ovExpand').getAttribute('aria-expanded')==='true','expanded dashboard stays open')
+  await tap('.ovExpand');await finish()
+  const folded=await loc('.overviewDock').boundingBox()
+  check(folded.x===compact.x&&folded.y===compact.y&&folded.width===compact.width,'collapse returns to the same spot')
   await p.evaluate(()=>document.documentElement.classList.remove('dark'))
   await loc('.ovProject').selectOption('0')
   await tap('.ovRanges button:first-child')
@@ -140,9 +151,14 @@ function check(ok,reason){assert.ok(ok,reason);count++}
     if(!result.open){check(height<=320,'only suppress the card in very short windows');continue}
     await tap(result.fit==='peek'?'.overviewPeek':'.ovExpand')
     await step(260)
-    const box=await loc('.panel').evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&e.scrollWidth<=e.clientWidth+1})
-    check(box,'expanded fits at '+width)
-    await p.keyboard.press('Escape');await step(120)
+    await finish()
+    const box=await loc('.overviewDock').evaluate(e=>{
+      const r=e.getBoundingClientRect()
+      return {x:r.x,right:r.right,bottom:r.bottom,overflow:e.scrollWidth-e.clientWidth,wide:e.hasAttribute('data-stretch')}
+    })
+    check(box.wide&&Math.abs(box.x-result.x)<=1&&box.right<=width+1&&box.bottom<=result.rim+1&&box.overflow<=1,'expanded fits at '+width+' '+JSON.stringify({box,result}))
+    await p.keyboard.press('Escape');await step(120);await finish()
+    check(!await loc('.overviewDock[data-stretch]').count(),'Escape folds at '+width)
   }
   await p.setViewportSize({width:1000,height:880});await step(180)
   await p.evaluate(()=>document.querySelector('.wrapper').dataset.composerPlacement='thread')
@@ -240,6 +256,117 @@ function check(ok,reason){assert.ok(ok,reason);count++}
   await p.evaluate(()=>globalThis.__longlongCodexPrism_2.dispose())
   await route('thread');await route('home');await step(160)
   check(!await seat.count()&&!await loc('[data-longlong-meter]').count(),'no reattachment after disposal')
+  // Start on a restored thread. All three fixtures intentionally share
+  // a suffix. Verify the DOM on a selection microtask, before tick or RAF.
+  await route('thread')
+  const ids=['2222','4444','5555'].map(s=>'019f0c39-'+s+'-7444-8abc-0123456789ab')
+  const packet=(n,percent)=>{
+    const id=ids[n]
+    let tag=2166136261
+    for(const c of id)tag=Math.imul(tag^c.charCodeAt(0),16777619)>>>0
+    return {routeTag:tag,summary:{...example,thread_suffix:id.slice(-8),context:{...example.context,percent}},trend:[]}
+  }
+  assert.equal(packet(0,11).routeTag,3898299459)
+  await p.evaluate(ids=>{
+    window.signals=[]
+    window.__longlongMeterWake2=value=>window.signals.push(value)
+    const nav=document.querySelector('nav')
+    nav.replaceChildren()
+    for(const [i,id] of ids.entries()){
+      const b=document.createElement('button')
+      b.setAttribute('data-app-action-sidebar-thread-row','')
+      b.setAttribute('data-app-action-sidebar-thread-id','local:'+id)
+      b.setAttribute('data-app-action-sidebar-thread-active',String(i===0))
+      b.textContent='测试 '+i
+      nav.append(b)
+    }
+  },ids)
+  const selectRow=async n=>p.evaluate(async n=>{
+    Array.from(document.querySelectorAll('nav [data-app-action-sidebar-thread-row]')).forEach((b,i)=>{
+      b.setAttribute('data-app-action-sidebar-thread-active',String(i===n))
+    })
+    await Promise.resolve()
+    const strip=document.querySelector('[data-longlong-meter]').shadowRoot.querySelector('.strip')
+    return {title:strip.title,text:strip.innerText}
+  },n)
+  await p.evaluate(app({pets:false},packet(0,11),{}));await step(64)
+  check(!(await status()).overview&&(await status()).preload?.days===0&&!await seat.count(),'one background warm-up without displaying totals over a thread')
+  await feed(null,report)
+  check(!(await status()).preload&&!(await status()).overview,'warm-up stops once ready')
+  await p.evaluate(()=>window.signals.length=0)
+  const uncached=await selectRow(1)
+  check(await p.evaluate(()=>window.signals.length===1&&window.signals[0]===''),'single empty notification with no caller-provided path or ID')
+  check(!uncached.title.includes('11%')&&uncached.title.includes('—')&&(await status()).switching,'unknown row clears old counters immediately')
+  await feed(packet(0,12))
+  check(!(await loc('.strip').getAttribute('title')).includes('12%'),'reject prior commit even for same suffix')
+  await feed(packet(1,27))
+  check((await loc('.strip').getAttribute('title')).includes('27%')&&!(await status()).switching,'accept matching record')
+  await selectRow(2);await feed(packet(2,39))
+  const again=await selectRow(0)
+  check(again.title.includes('12%')&&!again.text.includes('86%'),'cached return before tick with expired allowance suppressed')
+  await selectRow(1)
+  check((await selectRow(2)).title.includes('39%'),'A to B to C in the same frame')
+  await feed(packet(1,28))
+  check((await loc('.strip').getAttribute('title')).includes('39%'),'B cannot overwrite C')
+  await feed(packet(2,41))
+  check((await loc('.strip').getAttribute('title')).includes('41%'),'new data refreshes the active snapshot')
+  const outbound=JSON.stringify(await status())
+  check(!ids.some(id=>outbound.includes(id))&&!outbound.includes('routeTag')&&!outbound.includes('456789ab'),'no sidebar ID or cache discriminator is reported to the worker')
+  await selectRow(-1);await route('home');await step(32)
+  check(await loc('.ovHeat').isVisible()&&!await loc('.overviewCard>.ovLoading').isVisible(),'warmed home available without a data tick')
+  await feed(packet(2,42))
+  check(await seat.count()===1&&!(await loc('.strip').getAttribute('title')).includes('42%'),'late data does not eject a confirmed new home')
+  await tap('.ovRanges button:last-child')
+  await loc('.ovProject').selectOption('1')
+  await feed(null,{...report,days:7,project:1})
+  await tap('.ovExpand');await finish()
+  const cell=await loc('.ovHeat i').first().elementHandle()
+  await route('thread');await step(32)
+  check((await selectRow(1)).title.includes('28%')&&!await seat.count(),'thread snapshot restored on the first selection')
+  await selectRow(-1);await route('home');await step(32)
+  const restored=await status()
+  check(await cell.evaluate(e=>e.isConnected)&&restored.overview.days===7&&restored.overview.project===1&&
+    await loc('.overviewDock[data-stretch]').isVisible(),'same warm chart, filters and width after returning to home')
+  await tap('.ovExpand');await finish()
+  await p.evaluate(()=>{
+    const b=document.querySelector('[data-longlong-home]').shadowRoot.querySelector('.ovExpand')
+    for(let i=0;i<6;i++)b.click()
+  })
+  await finish()
+  check(await loc('.ovExpand').getAttribute('aria-expanded')==='false'&&!await loc('.overviewDock[data-stretch]').count(),'interrupting the width transition never leaves a ghost column')
+  await p.emulateMedia({reducedMotion:'reduce'})
+  await tap('.ovExpand')
+  check(await loc('.overviewDock').evaluate(e=>e.hasAttribute('data-stretch')&&!e.getAnimations().length),'reduced motion switches in place')
+  // Opening a side pane can make the chat narrower than the still-mounted
+  // editor. The window size does not change, only the inner pane resizes.
+  await p.evaluate(()=>{
+    const pane=document.createElement('section')
+    pane.setAttribute('data-app-shell-main-pane','')
+    pane.style.cssText='position:fixed;left:48px;top:90px;width:700px;bottom:0;overflow:hidden'
+    document.body.append(pane)
+    const root=document.querySelector('.wrapper')
+    root.style.position='absolute';pane.append(root)
+  })
+  await step(96)
+  for(const w of [700,510,385,290,835]){
+    await loc('[data-app-shell-main-pane]').evaluate((e,w)=>{e.style.width=w+'px'},w)
+    await p.waitForTimeout(45);await step(80)
+    const fit=await loc('.overviewDock').evaluate(e=>{
+      const pane=document.querySelector('[data-app-shell-main-pane]').getBoundingClientRect(),b=e.getBoundingClientRect()
+      return b.x>=pane.left&&b.top>=pane.top&&b.right<=pane.right&&e.scrollWidth<=e.clientWidth+1
+    })
+    check(fit,'the active chat pane bounds expansion at '+w)
+  }
+  await p.evaluate(()=>globalThis.__longlongCodexPrism_2.dispose())
+  await route('thread')
+  await p.evaluate(app({pets:false,dashboard:false},packet(0,11),{}));await step(60)
+  check(!(await status()).preload&&!(await status()).overview,'dashboard opt-out disables warm-up')
+  await p.evaluate(()=>{window.swap=document.querySelector('.wrapper');window.swap.remove()})
+  await step(64)
+  await p.evaluate(()=>document.body.append(window.swap))
+  await step(48)
+  check(await loc('.strip').isVisible()&&await loc('[data-longlong-meter]').count()===1,'reattach a replacement composer before the watchdog or poll')
+  await p.evaluate(()=>globalThis.__longlongCodexPrism_2.dispose())
   assert.deepEqual(errors,[])
   console.log(count+' home dashboard checks passed')
  }finally{await browser.close()}

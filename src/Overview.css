@@ -210,6 +210,34 @@
 @container(max-width:889px){
   .panel .ovTwin {display:none}
 }
+/* Widen the home card in its own column. The left side keeps the same
+   content width even when there is room for a quota and journal column. */
+.overviewDock[data-stretch] .ovAxis,.overviewDock[data-stretch] .ovBreakdown {display:flex}
+.overviewDock[data-stretch] .ovExpand {color:var(--brand);flex:none}
+.overviewDock[data-stretch]:not([data-low]) {scroll-padding-top:52px}
+.overviewDock[data-stretch]:not([data-low]) .ovBar {position:sticky;top:0;z-index:2;background:var(--paper);border-radius:10px}
+@container(max-width:520px){
+  .overviewDock[data-stretch]:not([data-low]) .ovBar {position:static;background:none}
+  .overviewDock[data-stretch] .ovBar .ovExpand {margin-inline-start:auto}
+}
+.overviewDock[data-roomy] .overviewCard[data-twin] .ovSummary {
+  display:grid;grid-template-columns:minmax(0,calc(var(--ov-compact) - 34px)) minmax(0,1fr);gap:15px
+}
+.overviewDock[data-roomy][data-size=short] .overviewCard[data-twin] .ovSummary {
+  grid-template-columns:minmax(0,calc(var(--ov-compact) - 28px)) minmax(0,1fr)
+}
+.overviewDock[data-roomy] .overviewCard[data-twin] :is(.ovPreview,.ovMainSplit) {display:flex}
+.overviewDock[data-roomy] .ovTeaser {gap:8px;padding:9px 10px}
+.overviewDock[data-roomy] .ovTeaser span {white-space:normal;line-height:1.5}
+.overviewDock[data-roomy] .ovTeaser svg {display:none}
+.overviewDock[data-roomy] .ovPreview,.overviewDock[data-roomy] .ovMainSplit {padding:11px 12px}
+.overviewDock[data-roomy] .ovAside {gap:9px}
+.overviewDock[data-roomy] .ovGlance {gap:9px}
+.overviewDock[data-roomy] .ovGlance .ovSmall {font-size:11.2px}
+.overviewDock[data-stretch]:not([data-roomy]) .ovPreview {display:flex}
+.overviewDock[data-stretch]:not([data-roomy]) .ovGlance {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
+.overviewDock[data-stretch] .ovBar:focus-within {z-index:3}
+.overviewDock[data-stretch] .ovBar :focus-visible {outline-offset:1px}
 @container(max-width:490px){
   .ovControls {gap:3px}
   .ovAux {padding:4px 6px;font-size:11.7px}

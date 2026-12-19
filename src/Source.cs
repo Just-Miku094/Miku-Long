@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Runtime.InteropServices;
 using System.Globalization;
+using System.Collections.Generic;
 
 namespace Longlong {
     // Use the SQLite library shipped with Windows. Never open a writer, create a database or modify a setting.
@@ -63,7 +64,21 @@ namespace Longlong {
         readonly string root, global, sessions;
         string current="",file, stateFile,model,effort;
         long lastConfigCheck;
-        RolloutReader reader=new RolloutReader();
+        const int RecentLimit=12;
+        readonly Dictionary<string,RolloutReader> recent=new Dictionary<string,RolloutReader>();
+        readonly LinkedList<string> order=new LinkedList<string>();
+        RolloutReader reader;
+        void Select(string id) {
+            if(reader!=null)reader.Park();
+            reader=null;file=null;current="";model=effort=null;lastConfigCheck=0;
+            if(id==null)return;
+            file=Find(id);
+            if(file==null){recent.Remove(id);order.Remove(id);return;}
+            if(recent.TryGetValue(id,out reader))order.Remove(id);
+            else recent.Add(id,reader=new RolloutReader());
+            order.AddLast(id);current=id;
+            if(order.Count>RecentLimit){recent.Remove(order.First.Value);order.RemoveFirst();}
+        }
         // Scope the route to the active renderer. Other accounts may still have old routes in the same file.
         const string ActiveSql=@"SELECT COALESCE((
             SELECT s.value FROM settings s
@@ -74,6 +89,27 @@ namespace Longlong {
         public Source(string home) {
             root=Path.GetFullPath(home); global=Path.Combine(root,".codex-global-state.sqlite");
             sessions=Path.Combine(root,"sessions");
+        }
+        // A local navigation is committed to the settings database (or its
+        // WAL). Treat a change only as a wake-up hint. ActiveId still verifies
+        // the owner and route. Ordinary polling covers lost notifications.
+        internal FileSystemWatcher WatchRoute(Action changed) {
+            FileSystemWatcher watch=null;
+            try {
+                string name=Path.GetFileName(global);
+                watch=new FileSystemWatcher(root,name+"*");
+                watch.NotifyFilter=NotifyFilters.FileName|NotifyFilters.LastWrite|NotifyFilters.Size;
+                FileSystemEventHandler hint=delegate(object sender,FileSystemEventArgs e){
+                    if(e.Name==name || e.Name==name+"-wal")changed();
+                };
+                watch.Changed+=hint;watch.Created+=hint;
+                watch.Renamed+=delegate(object sender,RenamedEventArgs e){hint(sender,e);};
+                watch.EnableRaisingEvents=true;
+                return watch;
+            }catch(Exception){
+                if(watch!=null)watch.Dispose();
+                return null;
+            }
         }
         internal static string IdForRoute(string json) {
             string route=Json.Parse(json).Str("route");
@@ -131,12 +167,10 @@ namespace Longlong {
             try {
                 string id=explicitThread==null ? ActiveId() : ValidateId(explicitThread);
                 if(id==null) {
-                    current=""; file=null;
+                    if(reader!=null)Select(null);
                     return new Stats { State="请在 Codex 打开本地会话",Mode="none" };
                 }
-                if(id!=current || !File.Exists(file)) {
-                    current=id; file=Find(id); reader=new RolloutReader();model=effort=null;lastConfigCheck=0;
-                }
+                if(id!=current || !File.Exists(file))Select(id);
                 if(file==null) return new Stats { Id=id, State="等待本地会话记录" };
                 Stats s=reader.Read(file);
                 long now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
