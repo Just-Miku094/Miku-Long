@@ -219,6 +219,17 @@ namespace Longlong {
         Assert(await Eval(shadow+".querySelector('.centerPin').hidden")=="true","no in-app pin in native mode");
         await Eval(shadow+".querySelector('#ll-tab-pets').click()");
         Assert(await Eval(shadow+".querySelector('.petFrequency button:last-child').getAttribute('aria-pressed')")=="\"true\"","pet settings shared with popup");
+        // Freeze independent walks only while comparing pixel coordinates.
+        // Movement, idle and flight have separate deterministic physics tests.
+        await Eval(shadow+".querySelector('.petIdle button:last-child').click()");
+
+        await Eval(shadow+".querySelector('#ll-tab-look').click()");
+        Assert(await Eval(state+".center")=="\"look\"","native WebView opens appearance directly");
+        await Eval(shadow+".querySelector('#ll-tab-settings').click()");
+        Assert(await Eval("!"+shadow+".querySelector('#ml-system').hidden")=="true","native studio system tab");
+
+        await Eval(shadow+".querySelector('#ll-tab-pets').click()");
+        Assert(await Eval(state+".center")=="\"pets\"","single navigation rail from settings to pets");
         await Eval(shadow+".querySelector('.centerSmall').click()");
         Assert(Open&&await Eval(state+".center")=="null","switch back to original panel");
         Send(new {command="close"});await Task.Delay(150);

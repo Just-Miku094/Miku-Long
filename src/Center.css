@@ -2,12 +2,12 @@
 .centerEntry span,.petTips {display:none}
 .deskHead .centerEntry {width:auto;padding-inline:6px;gap:4px;color:var(--brand)}
 .deskHead .centerEntry span {display:inline;font-size:11px;font-weight:610;white-space:nowrap}
-@media(max-width:500px) {
+@container(max-width:480px) {
   .deskHead .centerEntry span {display:none}
   .deskHead .centerEntry {width:25px;padding:0}
   .deskHead {gap:4px}
 }
-@media(max-width:350px) {
+@container(max-width:328px) {
   .header .tag,.header .mini {display:none}
   .deskHead .shapePill {padding:3px 6px;font-size:10.5px;gap:4px}
 }
@@ -115,7 +115,7 @@
 .centerTotals .centerRow:nth-child(odd):not(:first-child) {padding-left:14px;margin-top:4px;color:var(--soft);font-size:12px}
 .centerScroll .options {padding-top:4px}
 .centerScroll .options>section:first-of-type {border:none}
-.centerScroll .petLaunch,.centerScroll .petTeam>.petHelp {display:none}
+.centerScroll .petTeam>.petHelp {display:none}
 .centerScroll .petTips {display:block;margin-top:10px;color:var(--soft)}
 .petTips summary {display:flex;align-items:center;list-style:none;cursor:pointer;gap:9px;font-size:11.8px;min-height:28px}
 .petTips summary b {font-size:12.6px;color:var(--brand)}

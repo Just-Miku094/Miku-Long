@@ -17,7 +17,7 @@ namespace Longlong {
         const string Caption="Miku-Long · 会话桌宠";
         const string Api="globalThis.__longlongCodexPrism_2";
         const string Shell="<!doctype html><html lang='zh-CN'><meta charset='utf-8'>"+
-            "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'\">"+
+            "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob:; font-src blob:; base-uri 'none'; form-action 'none'\">"+
             "<style>html,body{position:relative;width:100%;height:100%;margin:0;background:transparent;overflow:hidden;pointer-events:none}</style><body></body></html>";
         readonly Window window;
         readonly WebView2CompositionControl browser;
@@ -146,12 +146,12 @@ namespace Longlong {
             loading=true;
             try {
                 if(!e.IsSuccess||browser.CoreWebView2.Source!="about:blank"){Fail("Local document unavailable "+e.WebErrorStatus+(test?" "+browser.CoreWebView2.Source:""));return;}
-                var css=Asset("Prism.css")+"\n"+Asset("Instrument.css")+"\n"+Asset("Companions.css")+"\n"+Asset("Center.css")+"\n"+Asset("Overview.css")+"\n"+Asset("Journal.css")+"\n"+Asset("Glass.css");
+                var css=Asset("Prism.css")+"\n"+Asset("Instrument.css")+"\n"+Asset("Companions.css")+"\n"+Asset("Center.css")+"\n"+Asset("Overview.css")+"\n"+Asset("Journal.css")+"\n"+Asset("Glass.css")+"\n"+Asset("Studio.css");
                 string initial=Json.Dump(test?PanelOptions.Safe(null):PanelOptions.Load());
                 preferNative=Json.Parse(initial).Str("mount")!="follow";
                 var source=Asset("Prism.js")+"("+Json.Dump(css)+","+initial+","+
                     Json.Dump(data.DisplayData())+","+(test?"true":"false")+","+Asset("Companions.js")+","+Asset("catalog.json")+
-                    ","+LocalPage.ArtOptions()+","+Asset("Motion.js")+","+Asset("Actions.js")+","+Asset("frames.json")+","+Asset("Center.js")+","+Asset("Overview.js")+","+Asset("Journal.js")+","+Asset("JournalWriter.js")+","+Asset("ModelPlot.js")+","+Asset("lines.json")+","+Asset("Layer.js")+"("+SceneJson()+"))";
+                    ","+LocalPage.ArtOptions()+","+Asset("Motion.js")+","+Asset("Actions.js")+","+Asset("frames.json")+","+Asset("Center.js")+","+Asset("Overview.js")+","+Asset("Journal.js")+","+Asset("JournalWriter.js")+","+Asset("ModelPlot.js")+","+Asset("lines.json")+","+Asset("Layer.js")+"("+SceneJson()+"),"+LocalPage.Studio()+")";
                 var result=await browser.CoreWebView2.ExecuteScriptAsync("(function(){try{return ("+source+")}catch(e){return {error:String(e),trace:e.stack}}})()");
                 if(disposed||Failed)return;
                 var status=Json.Parse(result);

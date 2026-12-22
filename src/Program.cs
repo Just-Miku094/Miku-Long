@@ -14,8 +14,8 @@ using Obj=System.Collections.Generic.Dictionary<string,object>;
 [assembly: AssemblyTitle("Miku-Long · Token 计数器")]
 [assembly: AssemblyCompany("Miku-Long")]
 [assembly: AssemblyProduct("Miku-Long")]
-[assembly: AssemblyVersion("2.16.0.0")]
-[assembly: AssemblyFileVersion("2.16.0.0")]
+[assembly: AssemblyVersion("2.18.2.0")]
+[assembly: AssemblyFileVersion("2.18.2.0")]
 
 namespace Longlong {
     internal static class Program {
@@ -101,7 +101,7 @@ namespace Longlong {
                         if(method=="initialize") {
                             string v=p.Str("protocolVersion");
                             if(v!="2025-11-25" && v!="2025-06-18" && v!="2025-03-26" && v!="2024-11-05") v="2025-06-18";
-                            result=Response(id,new {protocolVersion=v,capabilities=new {tools=new {}},serverInfo=new {name="longlong-meter",version="2.16.0"}});
+                            result=Response(id,new {protocolVersion=v,capabilities=new {tools=new {}},serverInfo=new {name="longlong-meter",version="2.18.2"}});
                         } else if(method=="ping") result=Response(id,new {});
                         else if(method=="tools/list") result=Response(id,Tools());
                         else if(method=="tools/call") {
@@ -148,13 +148,18 @@ namespace Longlong {
                 }
                 if(args.Contains("--mcp")) return Stdio();
                 if(args.Length==1&&args[0]=="--check-desktop"){Print(DesktopEntry.Check());return 0;}
+                if(args.Length==1&&args[0]=="--check-activation"){Print(DesktopEntry.ActivationStatus());return 0;}
                 if(args.Length==1&&args[0]=="--embedded-status"){
                     var status=ComposerLink.Status();
                     Print(new {connected=status!=null,mounted=status!=null&&Object.Equals(Json.Parse(Json.Dump(status)).Value("ready"),true)});return 0;
                 }
                 if(args.Length==1&&args[0]=="--open-codex"){
-                    DesktopEntry.SelectHome();
-                    DesktopEntry.Open();
+                    bool fromMarketplace;
+                    bool installed=DesktopEntry.SelectHome(out fromMarketplace);
+                    DesktopEntry.Open(installed);
+                    // The installed MCP starts the UI from its active cache.
+                    // Keep the stable launcher short-lived so updates can replace it.
+                    if(fromMarketplace||!installed)return 0;
                     args=new[]{"--auto"};
                 }
                 if(args.Contains("--json")) {

@@ -25,7 +25,7 @@
 
 ## 独立项目
 
-本项目从反重力（Antigravity）插件 [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 移植开发而来。移植范围包括用量栏、上下文试管、控制中心、主页概览、模型趋势和桌宠交互。面板材质参考了原作的[主题设计](https://github.com/RMvdesi/obsidian-prism/blob/main/src/theme/prism-theme-tokens.css)。会话用量读取、窗口连接、输入框定位和角色动画针对 Codex 重新实现。感谢 RMvdesi 及原项目贡献者。Obsidian Prism 原项目采用 GPL-3.0 许可，其权利与许可由原作者和原项目规定。
+本项目从反重力（Antigravity）插件 [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 移植开发而来。功能参考包括用量栏、上下文试管、控制中心、主页概览、模型趋势、桌宠交互、会话主题、壁纸、检视与批注、工作区和输入辅助。对照版本及差异见[功能清单](docs/Prism-Parity.md)。面板材质参考了原作的[主题设计](https://github.com/RMvdesi/obsidian-prism/blob/main/src/theme/prism-theme-tokens.css)。Miku-Long 针对 Codex 的界面、数据来源和交互独立实现工作台。安装包没有捆绑原插件、原作图集或其可选扩展。感谢 RMvdesi 及原项目贡献者。Obsidian Prism 原项目采用 GPL-3.0 许可，其权利与许可由原作者和原项目规定。
 
 [首页横幅](docs/Miku-Long.png) 使用上列 GPT 白龙头像和 CrossPet 贴图，以 HTML 排版并配上示例数据。图中角色沿用各自的美术许可。桌面绑定功能在用户电脑上读取已安装应用的图标，仅用于保持原快捷方式的外观。安装包不附带该应用图标。
 

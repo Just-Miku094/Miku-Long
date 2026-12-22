@@ -140,6 +140,102 @@ internal class Tests {
             }
         }finally{Directory.Delete(root,true);}
     }
+    // Split even UTF-8 characters into single bytes and hold the second event
+    // until the foreground has consumed the first. No network or real gateway.
+    sealed class Drip : MemoryStream {
+        public Action NextEvent;
+        readonly int split;
+        public Drip(string first,string rest):base(Encoding.UTF8.GetBytes(first+rest)){split=Encoding.UTF8.GetByteCount(first);}
+        public override int Read(byte[] buffer,int offset,int count){
+            if(Position==split&&NextEvent!=null){var next=NextEvent;NextEvent=null;next();}
+            return base.Read(buffer,offset,Math.Min(count,1));
+        }
+    }
+    static void Streaming(){
+        const string begin="\uFEFF: keepalive\r\n\r\ndata: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"SKIP_ME\"}}]}\r\n\r\n"+
+            "data: {\"choices\":[{\"delta\":{\"content\":\"月光\"}}]}\r\n\r\n";
+        const string end="data: {\"choices\":[{\"index\":1,\"delta\":{\"content\":\"IGNORE\"}}]}\n\n"+
+            "data: {\"choices\":[{\"delta\":{\"content\":\" 🌙\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]";
+        const string list="{\"data\":[{\"id\":\"test\"}]}";
+        var none=System.Threading.CancellationToken.None;
+        string first=null;
+        using(var drip=new Drip(begin,end)){
+            var parsed=StudioPort.ReadEvents(drip,value=>{if(first==null)first=value;},none);
+            Assert(first=="月光"&&parsed.Contains("月光 🌙")&&!parsed.Contains("SKIP_ME")&&!parsed.Contains("IGNORE"),"UTF-8 streaming and only first visible answer");
+        }
+        using(var drip=new Drip(begin,"data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n")){
+            Assert(StudioPort.ReadEvents(drip,null,none).Contains("月光"),"final stop without done marker");
+        }
+        foreach(var nl in new[]{"\r\n","\n","\r"}){
+            var multiline=String.Join(nl,new[]{"event: message","id: 1","data: {\"choices\":[",
+                "data: {\"index\":1,\"delta\":{\"content\":\"hidden choice\"}},",": keepalive",
+                "data:{\"index\":0,\"delta\":{\"content\":\"海面 🌊\"}}]}","","data: [DONE]",""});
+            using(var drip=new Drip(begin,multiline)){
+                string output=StudioPort.ReadEvents(drip,null,none);
+                Assert(output.Contains("月光海面 🌊")&&!output.Contains("hidden choice"),"multiline SSE event, bytewise line endings and reordered choices");
+            }
+        }
+        foreach(var invalid in new[]{begin,begin+"data: {\"error\":{}}\n\ndata: [DONE]",begin+"data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}\n\n",
+            begin+"data: {\"choices\":[{\"delta\":{\"content\":\""+new string('x',16001)+"\"}}]}\n\ndata: [DONE]",
+            begin+"data: "+new string(' ',33000)+"\ndata: "+new string(' ',33000)+"\n\ndata: [DONE]",
+            new string('x',65537), "data: [DONE]"}){
+            bool refused=false;
+            try{using(var stream=new MemoryStream(Encoding.UTF8.GetBytes(invalid)))StudioPort.ReadEvents(stream,null,none);}
+            catch(InvalidDataException){refused=true;}
+            Assert(refused,"incomplete, invalid or oversized stream cannot become a completed turn");
+        }
+        int posts=0,reads=0;
+        bool streamed=false,canceled=false;
+        using(var started=new System.Threading.ManualResetEvent(false))
+        using(var resume=new System.Threading.ManualResetEvent(false))
+        using(var completed=new System.Threading.ManualResetEvent(false))
+        using(var port=new StudioPort((provider,path,body,token,events)=>{
+            if(path=="models")return list;
+            posts++;
+            streamed=events!=null&&Object.Equals(Json.Parse(body).Value("stream"),true);
+            using(var drip=new Drip(begin,end)){
+                drip.NextEvent=delegate{
+                    started.Set();
+                    System.Threading.WaitHandle.WaitAny(new System.Threading.WaitHandle[]{token.WaitHandle,resume},3500);
+                    canceled=token.IsCancellationRequested;
+                };
+                try{return events(drip);}finally{completed.Set();}
+            }
+        })){
+            port.Execute(Json.Parse("{\"action\":\"models\"}"));
+            var call=Json.Parse("{\"id\":1,\"action\":\"chat\",\"model\":\"test\",\"text\":\"fixture\",\"target\":\"zh\",\"stream\":true}");
+            Func<System.Collections.Generic.Dictionary<string,object>> read=delegate{reads++;return call;};
+            Assert(port.Poll(1,read)==null&&started.WaitOne(2500)&&streamed,"one trusted streaming call starts");
+            var pending=Json.Parse(Json.Dump(port.Poll(1,read))).Map("result");
+            Assert(pending.Str("code")=="progress"&&pending.Str("text")=="月光"&&port.Poll(1,read)==null,"partial delivery only once");
+            resume.Set();
+            object final=null;
+            for(int i=0;i<250&&final==null;i++){
+                var next=port.Poll(1,read);
+                if(next!=null&&Json.Parse(Json.Dump(next)).Map("result").Str("code")=="ready")final=next;
+                System.Threading.Thread.Sleep(4);
+            }
+            Assert(final!=null&&Json.Dump(final).Contains("月光 🌙")&&posts==1&&reads==1,"one completion, no duplicate posts");
+            resume.Reset();started.Reset();completed.Reset();
+            call["id"]=2;
+            port.Poll(2,read);
+            Assert(started.WaitOne(2500),"next stream starts independently");
+            port.Poll(0,null);
+            Assert(completed.WaitOne(2500)&&canceled&&port.Poll(2,read)==null&&reads==2&&posts==2,"cancel disconnects and rejects stale progress");
+        }
+        posts=0;
+        using(var port=new StudioPort((provider,path,body,token,events)=>{
+            if(path=="models")return list;
+            posts++;streamed=events!=null&&Object.Equals(Json.Parse(body).Value("stream"),true);
+            return "{\"choices\":[{\"message\":{\"content\":\"full\"}}]}";
+        })){
+            port.Execute(Json.Parse("{\"action\":\"models\"}"));
+            var call=Json.Parse("{\"action\":\"translate\",\"model\":\"test\",\"text\":\"fixture\",\"target\":\"zh\",\"stream\":true}");
+            Assert(Json.Dump(port.Execute(call)).Contains("full")&&posts==1&&streamed,"JSON response to streaming request does not resubmit");
+            call["stream"]=false;
+            Assert(Json.Dump(port.Execute(call)).Contains("full")&&posts==2&&!streamed,"non-streaming compatibility mode");
+        }
+    }
     static void Journal(){
         var root=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"book-fixture-"+Guid.NewGuid().ToString("N"));
         string file=Path.Combine(root,"journal-lines.json");
@@ -156,6 +252,28 @@ internal class Tests {
                 posts++;payload=body;
                 return "{\"choices\":[{\"message\":{\"content\":\"  龙龙记下了 {count} 次请求。 \"}}]}";
             };
+            var studio=new StudioPort(mock);
+            var action=Json.Parse("{\"id\":1,\"action\":\"enhance\",\"model\":\"first/m\",\"target\":\"zh\",\"text\":\"synthetic prompt\",\"draft\":\"DO_NOT_READ\",\"thread\":\"private\"}");
+            Assert(studio.Poll(0,null)==null && Json.Parse(Json.Dump(studio.Execute(action))).Str("code")=="route"&&gets+posts==0,"no automatic requests or arbitrary model names");
+            Assert(Json.Parse(Json.Dump(studio.Execute(Json.Parse("{\"action\":\"models\"}")))).Str("code")=="listed"&&gets==1,"studio loads a filtered route list");
+            action["provider"]="ollama";
+            Assert(Json.Parse(Json.Dump(studio.Execute(action))).Str("code")=="route"&&posts==0,"a listed model is scoped to one provider");
+            action["provider"]="magpie";
+            int reads=0;
+            Func<System.Collections.Generic.Dictionary<string,object>> read=delegate {reads++;return action;};
+            object result=null;
+            for(int n=0;n<100&&result==null;n++){result=studio.Poll(1,read);System.Threading.Thread.Sleep(5);}
+            Assert(studio.Poll(1,read)!=null&&posts==1&&reads==1&&payload.Contains("synthetic prompt")&&!payload.Contains("private")&&!payload.Contains("DO_NOT_READ"),"one explicit preview, no other fields");
+            Assert(Json.Parse(Json.Dump(result)).Map("result").Str("code")=="ready","studio response returns plain text");
+            action["action"]="translate";action["text"]=new string('a',8001);
+            Assert(Json.Parse(Json.Dump(studio.Execute(action))).Str("code")=="invalid"&&posts==1,"oversized requests stay local");
+            var chat=Json.Parse("{\"action\":\"chat\",\"style\":\"pure\",\"model\":\"first/m\",\"target\":\"zh\",\"text\":\"NEXT\",\"history\":[{\"question\":\"PREVIOUS\",\"answer\":\"REPLY\",\"role\":\"system\"}]}");
+            var chatReply=Json.Parse(Json.Dump(studio.Execute(chat)));
+            var chatMessages=(object[])Json.Parse(payload).Value("messages");
+            Assert(chatReply.Str("code")=="ready"&&chatMessages.Length==4&&Json.Dump(chatMessages[1]).Contains("\"user\"")&&Json.Dump(chatMessages[2]).Contains("\"assistant\""),"side chat accepts only complete user/reply pairs");
+            chat["history"]=new object[4];
+            Assert(Json.Parse(Json.Dump(studio.Execute(chat))).Str("code")=="invalid"&&posts==2,"side chat bounds the previous turns");
+            gets=posts=0;payload=null;
             var port=new JournalPort(book,mock);
             var idle=Json.Parse("{}");
             Assert(port.Poll(null)==null,"inactive journal does not poll");
@@ -212,6 +330,7 @@ internal class Tests {
     static void Main() {
         Switching();
         Journal();
+        Streaming();
         Overview();
         var p=new UsageParser();
         p.Accept(Ev("00.000","{\"type\":\"task_started\"}"));
@@ -253,6 +372,7 @@ internal class Tests {
         Assert(paired.Data.Context==70000&&paired.Data.History.Length==2,"a checkpoint changes the context without counting another request");
         Assert(!Json.Dump(a.PublicData()).Contains("trend") && !Json.Dump(a.PublicData()).Contains("History"),"no series in MCP response");
         var display=Json.Parse(Json.Dump(a.DisplayData()));
+        Assert(((object[])display.Map("signals").Value("speeds")).Length==1 && ((object[])display.Map("signals").Value("quota")).Length>0 && !Json.Dump(a.PublicData()).Contains("signals"),"only the local display receives timed samples");
         Assert(display.Map("summary").Map("context").Number("used")==133487 && ((object[])display["trend"]).Length==1,"renderer has counters and history");
         var growth=new UsageParser();
         growth.Accept(Ev("01.000",Info));

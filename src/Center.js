@@ -18,7 +18,7 @@
   icon(el('span','centerMark',header),'pulse');
   attr(el('h2','',header,'控制中心'),{id:'ll-center-title'});
   el('span','centerName',header,'Miku-Long');
-  el('span','spacer',header);
+  const spacer=el('span','spacer',header);
   const pin=action(header,'icon centerPin','固定控制中心','pin',()=>setPinned(!pinned));
   pin.hidden=!!layer;
   const back=action(header,'icon centerSmall','回到小弹窗','sidebar',small);
@@ -28,18 +28,28 @@
   const body=el('div','centerScroll',shell);
   const usage=el('div','centerUsage',body),quota=el('div','centerQuota',body);
   let active=false,page='trend',pinned=false,drag=null,timer=0;
+  // One flat set of peer pages. The workbench supplies content, not a
+  // second navigation stack. A tab switch never opens an additional dialog.
   const pages=[
     ['trend','用量','trend',usage],['quota','额度','quota',quota],
-    ['pets','桌宠','pets',petOptions],['settings','设置','cog',options]
+    ...(api.studio?[['look','外观','palette'],['work','工作区','sidebar'],['wall','壁纸','image']]:[]),
+    ['pets','桌宠','pets',petOptions],...(api.studio?[['ai','助手','wand']]:[]),['settings','设置','cog',options]
   ];
-  const tabs=pages.map(([id,title,shape],index)=>{
-    const tab=action(nav,'centerTab',title,shape,()=>{if(id!==page)select(id)});
-    attr(tab,{id:'ll-tab-'+id,role:'tab','aria-controls':'ll-page-'+id});
+  const scrolls=new Map();
+  let resumePin=false;
+  body.append(petOptions,options);
+  petOptions.hidden=options.hidden=true;
+  const tabs=pages.map(([id,title,shape,pane],index)=>{
+    const tab=action(nav,'centerTab',title,shape,()=>{
+      if(id!==page||api.studio?.searching())select(id);
+    });
+    attr(tab,{id:'ll-tab-'+id,role:'tab','data-page':id,'aria-controls':pane?'ll-page-'+id:'ml-'+id});
     el('span','',tab,title);
     listen(tab,'keydown',e=>{
       if(e.altKey||e.metaKey||e.ctrlKey||e.isComposing)return;
-      const n=({ArrowLeft:(index+3)%4,ArrowRight:(index+1)%4,Home:0,End:3})[e.key];
-      if(Number.isInteger(n)){e.preventDefault();if(n!==index)select(pages[n][0])}
+      const enabled=tabs.filter(b=>!b.hidden),idx=enabled.indexOf(tab),n=enabled.length;
+      const next=({ArrowLeft:(idx+n-1)%n,ArrowRight:(idx+1)%n,Home:0,End:n-1})[e.key];
+      if(Number.isInteger(next)){e.preventDefault();if(next!==idx)select(enabled[next].dataset.page)}
     });
     return tab;
   });
@@ -48,58 +58,63 @@
     const title=pinned?'取消固定，点外面收起':'固定控制中心，打字时保持打开';
     attr(pin,{'aria-pressed':pinned,'aria-label':title,title});
   }
-  function focus(){tabs[pages.findIndex(p=>p[0]===page)].focus({preventScroll:true})}
+  api.studio?.mount({shell,body,nav,usage,quota,header,spacer,tabs,pages,options,petOptions});
+  function focus(){tabs[pages.findIndex(p=>p[0]===page)]?.focus({preventScroll:true})}
   function show(id,keep){
     if(!active){
-      body.append(petOptions,options);
       panel.setAttribute('data-center','');
       shell.hidden=false;active=true;
-    }
+    }else scrolls.set(page,api.studio?.priorPosition()??body.scrollTop);
+    if(!pages.some(([key])=>key===id))id='trend';
     page=id;
+    api.studio?.visible(id);
     setPinned(keep);
     pages.forEach(([key,,,pane],i)=>{
       const selected=key===page;
       attr(tabs[i],{'aria-selected':selected,tabindex:selected?0:-1});
+      if(!pane)return;
       attr(pane,{id:'ll-page-'+key,role:'tabpanel','aria-labelledby':'ll-tab-'+key});
       pane.hidden=!selected;
     });
     clearInterval(timer);
     render();
     if(id==='quota')timer=setInterval(renderQuota,1000);
-    body.scrollTop=0;
+    body.scrollTop=scrolls.get(id)||0;
   }
-  function hide(){
+  function hide(report=false){
+    resumePin=!!report&&pinned;
+    if(report&&active)scrolls.set(page,api.studio?.priorPosition()??body.scrollTop);
+    else scrolls.clear();
     if(!active)return;
-    clearInterval(timer);drag=null;active=false;setPinned(false);
+    clearInterval(timer);drag=null;active=false;api.studio?.visible('');setPinned(false);
     panel.removeAttribute('data-center');
     panel.removeAttribute('data-resizing');
     for(const key of ['height','max-height','width','transform-origin'])panel.style.removeProperty(key);
     shell.hidden=true;
-    for(const node of [options,petOptions]){
-      for(const name of ['role','id','aria-labelledby'])node.removeAttribute(name);
-      panel.insertBefore(node,shell);
-    }
   }
 
   // Keep the title bar and editor usable. A small window can scroll the body
   // independently. Never store the temporary width caused by zooming.
-  function place(anchor,strip){
-    const W=innerWidth,H=innerHeight,edge=W<480?5:10;
+  function place(anchor,strip,frame){
+    const {z,width:W,height:H}=frame,edge=W<480?5:10;
     const b=(anchor.closest('[data-composer-surface-variant]')||anchor).getBoundingClientRect();
-    const width=Math.min(W-2*edge,drag?.width??prefs().centerWidth);
-    const x=W-edge-width;
+    const width=Math.max(0,Math.min(Math.floor(W-2*edge),drag?.width??prefs().centerWidth));
+    const x=frame.right-edge-width;
     const meter=strip.getBoundingClientRect();
-    const top=layer?edge:Math.min(44,Math.floor(H*.09));
-    let end=H-edge;
-    if(b.right>x&&b.top>top+105)end=Math.min(end,b.top-9);
-    if(meter.right>x&&meter.top>top+105)end=Math.min(end,meter.top-9);
-    if(b.right>x&&b.top<=top+105&&meter.top<=top+105)end=Math.max(top+95,H-58);
+    const top=Math.max(frame.top+edge,layer?edge:Math.min(44,Math.floor(H*.09)));
+    let end=frame.bottom-edge;
+    if(b.right/z>x&&b.top/z>top+105)end=Math.min(end,b.top/z-9);
+    if(meter.right/z>x&&meter.top/z>top+105)end=Math.min(end,meter.top/z-9);
+    if(b.right/z>x&&b.top/z<=top+105&&meter.top/z<=top+105)end=Math.max(top+95,frame.bottom-58);
     Object.assign(panel.style,{top:top+'px',left:x+'px',width:width+'px',
-      height:Math.max(0,end-top)+'px',maxHeight:Math.max(0,H-top-edge)+'px',transformOrigin:'right top'});
+      height:Math.max(0,end-top)+'px',maxHeight:Math.max(0,frame.bottom-top-edge)+'px',transformOrigin:'right top'});
     grip.hidden=W-2*edge<=380;
-    attr(grip,{'aria-valuenow':Math.round(width),'aria-valuemax':Math.min(560,W-2*edge)});
+    attr(grip,{'aria-valuenow':Math.round(width),'aria-valuemax':Math.min(560,Math.floor(W-2*edge))});
   }
-  const maxWidth=()=>Math.min(innerWidth-(innerWidth<480?10:20),560);
+  function maxWidth(){
+    const {width}=api.panelFrame();
+    return Math.min(560,Math.floor(width-(width<480?10:20)));
+  }
   function commit(width){
     drag=null;panel.removeAttribute('data-resizing');
     update({centerWidth:clamp(Math.round(width),380,560)},true);
@@ -108,13 +123,13 @@
   listen(grip,'pointerdown',e=>{
     if(e.button!==0||drag)return;
     e.preventDefault();
-    const width=panel.getBoundingClientRect().width;
-    drag={id:e.pointerId,x:e.clientX,base:width,width};
+    const width=panel.offsetWidth;
+    drag={id:e.pointerId,x:e.clientX,base:width,width,z:api.panelFrame().z};
     grip.setPointerCapture(e.pointerId);panel.setAttribute('data-resizing','');
   });
   listen(grip,'pointermove',e=>{
     if(drag?.id!==e.pointerId)return;
-    drag.width=clamp(Math.round(drag.base+drag.x-e.clientX),380,maxWidth());
+    drag.width=clamp(Math.round(drag.base+(drag.x-e.clientX)/drag.z),380,maxWidth());
     position();
   });
   listen(grip,'pointerup',e=>{if(drag?.id===e.pointerId)commit(drag.width)});
@@ -124,7 +139,7 @@
   });
   listen(grip,'dblclick',()=>commit(defaults.centerWidth));
   listen(grip,'keydown',e=>{
-    const hand=panel.getBoundingClientRect().width;
+    const hand=panel.offsetWidth;
     const n=({Home:380,End:maxWidth(),ArrowLeft:hand+12,ArrowRight:hand-12,Enter:defaults.centerWidth})[e.key];
     if(Number.isFinite(n)){e.preventDefault();commit(Math.min(n,maxWidth()))}
   });
@@ -358,6 +373,7 @@
       put(view.deadline,expires?time(until*1000,true)+(expired?' 已到期':' 重置'):'暂无重置时间');
       put(view.countdown,expires&&!expired?'还剩 '+duration(until-now):'');
     }
+    api.studio?.forecast();
     number(sum,u.total);
     [u.input,u.cached_input,u.output,u.reasoning_output].forEach((n,i)=>number(totals[i],n));
   }
@@ -365,6 +381,6 @@
     if(page==='trend')renderTrend();
     else if(page==='quota')renderQuota();
   }
-  return {get active(){return active},get page(){return page},get pinned(){return pinned},
+  return {get active(){return active},get page(){return page},get resumePin(){return resumePin},get pinned(){return pinned},
     show,hide,focus,position:place,render};
 })

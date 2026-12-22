@@ -28,12 +28,16 @@ function Get-MeterDesktopRecord {
     return $record
 }
 function Test-MeterDesktopTarget {
-    param([string]$Path,[string]$App)
+    param([string]$Path,[string]$App,[string]$Directory)
     $shell=New-Object -ComObject WScript.Shell
     $link=$shell.CreateShortcut($Path)
+    if($link.Arguments -cne '--open-codex'){return $false}
+    if($Directory -and $link.TargetPath -eq (Join-Path $Directory 'plugins\longlong-meter\LonglongMeter.exe')){return $true}
+    # Before 2.18.2 the desktop entry targeted a versioned cache. Accept it
+    # only from this installation so an ordinary upgrade can migrate it.
     $parent=Split-Path (Split-Path $App -Parent) -Parent
     $pattern='^'+[regex]::Escape($parent)+'\\\d+\.\d+\.\d+\\LonglongMeter\.exe$'
-    return $link.TargetPath -match $pattern -and $link.Arguments -ceq '--open-codex'
+    return $link.TargetPath -match $pattern
 }
 function Get-MeterOfficialShortcut {
     param([string]$Desktop)
@@ -87,23 +91,32 @@ function Set-MeterDesktopEntry {
     $backup=Join-Path $Directory 'original-desktop-link.bin'
     $record=Get-MeterDesktopRecord $Directory
     if(!(Test-Path -LiteralPath $App -PathType Leaf) -or !(Test-Path -LiteralPath $Gui -PathType Leaf)){throw '找不到已安装的计数器或 Codex。'}
+    $launcher=Join-Path $Directory 'plugins\longlong-meter\LonglongMeter.exe'
+    if(!(Test-Path -LiteralPath $launcher -PathType Leaf) -or
+       ((Get-Item -LiteralPath $launcher).Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+       (Get-FileHash -LiteralPath $launcher).Hash -ne (Get-FileHash -LiteralPath $App).Hash){
+        throw '本机插件启动器与已安装版本不一致，已保留原入口。'
+    }
     if($record){$name=$record.name}else{$name=Get-MeterOfficialShortcut $Desktop}
     $link=Join-Path $Desktop $name
     if(!(Test-Path -LiteralPath $link -PathType Leaf) -or ((Get-Item -LiteralPath $link).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw '没有可绑定的常规快捷方式。'}
     $before=(Get-FileHash -LiteralPath $link).Hash
-    if($record -and $before -ne $record.original -and !(Test-MeterDesktopTarget $link $App)){throw '快捷方式已由用户修改，已保留。'}
+    if($record -and $before -ne $record.original -and !(Test-MeterDesktopTarget $link $App $Directory)){throw '快捷方式已由用户修改，已保留。'}
     $temp=Join-Path $Desktop ("Longlong-"+[guid]::NewGuid().ToString('N')+".lnk")
     $created=$false
     try{
         $shell=New-Object -ComObject WScript.Shell
+        if($record -and $shell.CreateShortcut($link).TargetPath -eq $launcher -and (Test-MeterDesktopTarget $link $App $Directory)){
+            return $name
+        }
         $shortcut=$shell.CreateShortcut($temp)
-        $shortcut.TargetPath=$App
-        $shortcut.WorkingDirectory=Split-Path $App -Parent
+        $shortcut.TargetPath=$launcher
+        $shortcut.WorkingDirectory=Split-Path $launcher -Parent
         $shortcut.Arguments='--open-codex'
-        $shortcut.Description='打开 Codex 和 Miku-Long（本机调试连接）'
+        $shortcut.Description='打开 ChatGPT 和龙龙内嵌版（本机调试连接）'
         $shortcut.IconLocation=Save-MeterDesktopIcon $Gui $Directory
         $shortcut.Save()
-        if(!(Test-MeterDesktopTarget $temp $App) -or $shell.CreateShortcut($temp).TargetPath -ne $App){throw '新快捷方式自检失败。'}
+        if(!(Test-MeterDesktopTarget $temp $App $Directory) -or $shell.CreateShortcut($temp).TargetPath -ne $launcher){throw '新快捷方式自检失败。'}
         if(!$record){
             if(Test-Path -LiteralPath $backup){throw '已存在其他原始快捷方式备份，请先检查。'}
             [IO.File]::Copy($link,$backup,$false)
@@ -133,7 +146,7 @@ function Restore-MeterDesktopEntry {
     if(Test-Path -LiteralPath $link){
         $before=(Get-FileHash -LiteralPath $link).Hash
         if($before -ne $record.original){
-            if(!(Test-MeterDesktopTarget $link $App)){throw '桌面入口已由用户修改，已保留该入口和原始备份。'}
+            if(!(Test-MeterDesktopTarget $link $App $Directory)){throw '桌面入口已由用户修改，已保留该入口和原始备份。'}
             $temp=Join-Path $Desktop ("Longlong-"+[guid]::NewGuid().ToString('N')+".lnk")
             try{
                 [IO.File]::Copy($backup,$temp,$false)

@@ -39,10 +39,37 @@ namespace Longlong {
             for(int i=0;i<result.Length;i++)if(result[i]<0 || result[i]>=count[i])result[i]=0;
             return result;
         }
+        // Settings are defined once in the embedded schema. The native boundary
+        // accepts only these short scalar values, never imported text or URLs.
+        static readonly Lazy<Obj> Schema=new Lazy<Obj>(()=>Json.Parse(LocalPage.Asset("StudioSchema.json")));
+        internal static Obj StudioOptions(Obj raw) {
+            var result=new Obj();
+            if(raw==null)return result;
+            foreach(var rule in Schema.Value){
+                string key=rule.Key;
+                object value=raw.Value(key);
+                if(value==null)continue;
+                var options=rule.Value as System.Collections.IList;
+                if(options!=null && options.Count>0){
+                    if(options[0] is string){
+                        if(value is string && options.Contains(value))result[key]=value;
+                    }else if(options.Count==3 && (value is int || value is long)){
+                        long n=raw.Number(key);
+                        if(n>=Convert.ToInt32(options[1]) && n<=Convert.ToInt32(options[2]))result[key]=(int)n;
+                    }
+                }else if(rule.Value is bool && value is bool)result[key]=value;
+                else if(value is string){
+                    var pattern=(string)rule.Value=="color"?@"\A#[A-Fa-f0-9]{6}\z":@"\A[\p{L}\p{N} _.-]{0,64}\z";
+                    if(System.Text.RegularExpressions.Regex.IsMatch((string)value,pattern))result[key]=value;
+                }
+            }
+            return result;
+        }
         internal static object Safe(Obj raw) {
             var threshold=raw.Number("threshold",85);
             if(threshold!=75 && threshold!=80 && threshold!=85 && threshold!=90 && threshold!=0)threshold=85;
             return new {
+                studio=StudioOptions(raw.Map("studio")),
                 theme=Pick(raw,"theme","auto","light","dark"), hue=Pick(raw,"hue","blue","jade","violet","amber"),design=Pick(raw,"design","prism","classic"),
                 style=Pick(raw,"style","vial","ring"),dock=Pick(raw,"dock","auto","line","top"),
                 mount=Pick(raw,"mount","native","follow"),centerWidth=Range(raw,"centerWidth",380,560,432),
@@ -79,6 +106,9 @@ namespace Longlong {
 
     // Only bundled, named resources are sent to the local WebView2 document.
     internal static class LocalPage {
+        internal static string Studio(){
+            return "{boot:"+Asset("Studio.js").Trim()+",schema:"+Asset("StudioSchema.json").Trim()+",locale:"+Asset("StudioLocale.json").Trim()+",skin:"+Asset("StudioSkin.js").Trim()+",work:"+Asset("StudioWorkspace.js").Trim()+",assist:"+Asset("StudioAssist.js").Trim()+",stage:"+Asset("StudioStage.js").Trim()+",storage:"+Asset("StudioStorage.js").Trim()+",insights:"+Asset("StudioInsights.js").Trim()+"}";
+        }
         internal static string ArtOptions(){
             return Assembly.GetExecutingAssembly().GetManifestResourceInfo("gpt-angles.webp")==null?"{poseGallery:true}":"{}";
         }

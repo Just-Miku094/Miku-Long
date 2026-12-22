@@ -89,7 +89,28 @@ namespace Longlong {
             foreach(char c in Id)tag=unchecked((tag^c)*16777619);
             return tag;
         }
-        internal object DisplayData() { return new {summary=PublicData(),trend=History,routeTag=RouteTag()}; }
+        // Independently timed, display-only samples. A quota-only record
+        // must not become a new request in the conversation trend.
+        internal object[] AllowanceHistory=new object[0], SpeedHistory=new object[0];
+        static object[] Append(object[] source,object entry){
+            int take=Math.Min(HistorySize-1,source.Length);
+            var next=new object[take+1];
+            Array.Copy(source,source.Length-take,next,0,take);
+            next[take]=entry;
+            return next;
+        }
+        static object Sample(Quota limit){
+            if(limit==null||limit.Reset<=0)return null;
+            return new {left=limit.Remaining,window=limit.Minutes,reset=limit.Reset};
+        }
+        internal void RecordAllowance(){
+            if(QuotaAt>0)AllowanceHistory=Append(AllowanceHistory,new {at=QuotaAt,primary=Sample(Primary),secondary=Sample(Secondary)});
+        }
+        internal void RecordSpeed(long at){
+            if(at>0&&SpeedMs>0)SpeedHistory=Append(SpeedHistory,new {at=at,tokens=SpeedTokens,ms=SpeedMs});
+        }
+        internal object DisplayData() { return new {summary=PublicData(),trend=History,routeTag=RouteTag(),
+            signals=new {quota=AllowanceHistory,speeds=SpeedHistory}}; }
         public long Total=-1, Input=-1, Cached=-1, Output=-1, Reasoning=-1, Context=-1, Window=-1;
         public long Updated, QuotaAt, SpeedTokens=-1, SpeedMs;
         public long RecentInput=-1,RecentCached=-1,RecentOutput=-1,RecentReasoning=-1,FirstMs=-1,FirstAt;
@@ -196,6 +217,7 @@ namespace Longlong {
                 Quota second=Quota.Parse(limits.Map("secondary"),10080);
                 if(first!=null || second!=null) {
                     Data.Primary=first; Data.Secondary=second; Data.QuotaAt=time;
+                    Data.RecordAllowance();
                 }
             }
             if(info==null) return;
@@ -245,6 +267,7 @@ namespace Longlong {
             long elapsed=end-begin;
             if(begin<=0 || elapsed<150 || elapsed>1800000 || tokens<=0 || tokens>elapsed*5) return;
             Data.SpeedTokens=tokens; Data.SpeedMs=elapsed; Data.SpeedIncludesReasoning=includes;
+            Data.RecordSpeed(end);
         }
         void UpdateUsage(Obj sum,Obj last,long time) {
             if(sum!=null) {

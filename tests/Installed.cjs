@@ -32,11 +32,11 @@ const payload=execFileSync('pwsh',['-NoProfile','-Command',command],{env:{...pro
 const {images,text}=JSON.parse(payload)
 for(const [key,data] of Object.entries(stills))assert(images[key]===data&&data.length>0&&data.length<=1100000,'desktop payload mismatch '+key)
 assert.deepEqual(JSON.parse(text['lines.json']),require('../assets/journal/lines.json'))
-const files=['Prism.css','Instrument.css','Companions.css','Center.css','Overview.css','Journal.css','Glass.css','Prism.js','Companions.js','Motion.js','Actions.js','Layer.js','Center.js','Overview.js','Journal.js','JournalWriter.js','ModelPlot.js']
+const files=['Prism.css','Instrument.css','Companions.css','Center.css','Overview.css','Journal.css','Glass.css','Studio.css','Studio.js','StudioSchema.json','StudioLocale.json','StudioSkin.js','StudioWorkspace.js','StudioAssist.js','StudioStage.js','StudioStorage.js','StudioInsights.js','Prism.js','Companions.js','Motion.js','Actions.js','Layer.js','Center.js','Overview.js','Journal.js','JournalWriter.js','ModelPlot.js']
 for(const f of files)assert.equal(text[f].trim().replaceAll('\r',''),fs.readFileSync(path.join(root,'src',f),'utf8').trim().replaceAll('\r',''),'code matches '+f)
 const css=files.filter(f=>f.endsWith('.css')).map(key=>text[key]).join('\n')
 const catalog=JSON.parse(text['catalog.json']),sprites=JSON.parse(text['frames.json'])
-const source=text['Prism.js'].trim()+'('+[JSON.stringify(css),JSON.stringify({petX:[35,330,660,965]}),JSON.stringify(example),'true',text['Companions.js'],text['catalog.json'],stills.gpt?'{}':'{poseGallery:true}',text['Motion.js'],text['Actions.js'],text['frames.json'],text['Center.js'],text['Overview.js'],text['Journal.js'],text['JournalWriter.js'],text['ModelPlot.js'],text['lines.json']].join(',')+')'
+const source=text['Prism.js'].trim()+'('+[JSON.stringify(css),JSON.stringify({petX:[35,330,660,965]}),JSON.stringify(example),'true',text['Companions.js'],text['catalog.json'],stills.gpt?'{}':'{poseGallery:true}',text['Motion.js'],text['Actions.js'],text['frames.json'],text['Center.js'],text['Overview.js'],text['Journal.js'],text['JournalWriter.js'],text['ModelPlot.js'],text['lines.json'],'null',"{boot:"+text['Studio.js'].trim()+",schema:"+text['StudioSchema.json'].trim()+",locale:"+text['StudioLocale.json'].trim()+",skin:"+text['StudioSkin.js'].trim()+",work:"+text['StudioWorkspace.js'].trim()+",assist:"+text['StudioAssist.js'].trim()+",stage:"+text['StudioStage.js'].trim()+",storage:"+text['StudioStorage.js'].trim()+",insights:"+text['StudioInsights.js'].trim()+"}"].join(',')+')'
 ;(async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'})
  try{
@@ -109,6 +109,11 @@ const source=text['Prism.js'].trim()+'('+[JSON.stringify(css),JSON.stringify({pe
   await p.keyboard.press('Escape')
   await p.keyboard.press('Escape')
   await p.locator('.ovHead button[title="返回控制中心"]').click()
+  assert.equal(await p.locator('.centerNav [role=tab]:visible').count(),8)
+  await p.locator('#ll-tab-work').click()
+  assert(await p.locator('#ml-work').isVisible())
+  await p.locator('#ll-tab-look').click()
+  assert(await p.locator('#ml-look').isVisible()&&!await p.locator('#ml-work').isVisible())
   await p.locator('#ll-tab-quota').click()
   assert.equal(await p.locator('.centerWheel b').first().textContent(),'86%')
   await p.locator('#ll-tab-pets').click()

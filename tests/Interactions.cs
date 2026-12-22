@@ -18,6 +18,10 @@ namespace Longlong {
             Dispatcher.PushFrame(frame);
         }
         void Test() {
+            var studio=PanelOptions.StudioOptions(Json.Parse("{\"wall\":\"dusk\",\"opacity\":55,\"codeFont\":\"Cascadia Code\",\"drafts\":true,\"customAccent\":\"#123abc\",\"junk\":\"ignore\"}"));
+            Assert(studio.Count==5 && studio.Str("codeFont")=="Cascadia Code" && studio.Number("opacity")==55 && studio.Str("wall")=="dusk","shared workbench preference schema");
+            var rejected=PanelOptions.StudioOptions(Json.Parse("{\"wall\":\"http://invalid\",\"textFont\":\"a;body{}\",\"opacity\":150,\"customAccent\":\"url(x)\",\"text\":\"PRIVATE\",\"drafts\":5}"));
+            Assert(rejected.Count==0,"no free-form code, credentials or draft values in preferences");
             Assert(Json.Parse(Json.Dump(PanelOptions.Safe(null))).Str("mount")=="native","prefer in-window mode by default");
             Assert(Json.Parse(Json.Dump(PanelOptions.Safe(null))).Number("centerWidth")==432,"default drawer width");
             Assert(Object.Equals(Json.Parse(Json.Dump(PanelOptions.Safe(null))).Value("dashboard"),true),"existing profiles default to the home overview");

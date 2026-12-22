@@ -3,7 +3,7 @@
 // counter ever cross into the local reader. Daily navigation is offline.
 (function createOverview(api){
   'use strict';
-  const {shadow,panel,layer,el,attr,button,listen,icon,report,schedule,num,pct,short,time,windowName,humanModel,prefs,data,update}=api;
+  const {shadow,panel,layer,el,attr,button,listen,icon,report,schedule,num,pct,short,time,windowName,humanModel,prefs,data,update,reposition}=api;
   // Give Codex's landing page ownership of the compact card. Only the
   // detached Windows view needs a popover in its private document.
   const homeHost=layer?null:attr(el('div'),{'data-longlong-home':'','contenteditable':'false'});
@@ -33,7 +33,7 @@
   const back=button(head,'icon','返回控制中心',backPage);icon(back,'back');
   const brand=attr(el('h2','',head,'本机总统计'),{id:'ll-overview-title'});
   const stamp=el('span','ovSmall',head);el('span','spacer',head);
-  const close=button(head,'icon','收起总统计',api.close);icon(close,'close');
+  const close=button(head,'icon','收起总统计',()=>expanded?api.close():endDay(true));icon(close,'close');
   const bar=el('div','ovBar',card);
   const tabs=attr(el('div','ovGroup',bar),{role:'group','aria-label':'总统计页面'});
   const tabButtons=['概览','模型','额度'].map((name,i)=>button(tabs,'','统计 · '+name,()=>select(i),name));
@@ -107,7 +107,7 @@
   const footnote=el('span','',footer,'本机已保存会话 · 跨账号汇总');
   const mark=el('span','',footer);
   const engine={...api,metric,net};
-  const journal=api.createJournal({...engine,card});
+  const journal=api.createJournal({...engine,card,beforeDetail});
   const modelPlot=api.createModelPlot({...engine,root:models});
   const books=[['龙龙手记',100000,'本'],['哈吉咪的便签',1000,'张'],['克劳德的工作周报',5000,'份'],['大肥鱼的菜单',2000,'份']];
   let items=[],selected=-1,groupKey='';
@@ -123,34 +123,76 @@
     if(i!==tab)modelPlot.clear();
     tab=i;render();resetScroll();schedule();
   }
-  function resetScroll(){(expanded?panel:dock).scrollTop=0}
+  // Both paths keep the card in its original parent. Save only navigation
+  // state. The summary, its charts and the current filters stay mounted.
+  const viewport=()=>expanded?panel:dock;
+  let summaryPage=null,dayPage=null;
+  function resetScroll(){viewport().scrollTop=0}
+  function bookmark(fallback){
+    const focus=card.getRootNode().activeElement;
+    return {top:viewport().scrollTop,focus:card.contains(focus)?focus:fallback};
+  }
+  function resume(page,focus){
+    if(!page)return;
+    viewport().scrollTop=page.top;
+    if(focus){
+      const target=page.focus?.offsetWidth?page.focus:!peek.hidden&&!expanded?peek:tabButtons[tab];
+      target.focus({preventScroll:true});
+    }
+  }
+  function beforeDetail(button){
+    dayPage=bookmark(button);
+    resetScroll();
+  }
   function openDay(date){
-    if(info?.state!=='ready'||!date)return;
-    journal.sync(info);journal.start(date);
-    if(!expanded)api.expand();
-    else{render();resetScroll();schedule()}
+    if(journal.active||info?.state!=='ready'||!date)return;
+    const page=bookmark(tab===0?plot:diaryBtn);
+    if(expanded)page.y=panel.offsetTop-api.panelFrame().top;
+    page.list=models.querySelector('.ovModels').scrollTop;
+    journal.sync(info);
+    journal.start(date);
+    if(!journal.active)return;
+    summaryPage=page;
+    resetScroll();clock();report();schedule();
     back.focus({preventScroll:true});
   }
   function updateHeader(){
     const reading=journal.active;
+    const detail=journal.posting||journal.editing;
     back.hidden=!reading&&!fromCenter;
-    const name=journal.posting||journal.editing?'返回手记':reading?'返回概览':'返回控制中心';
+    const name=detail?'返回手记':reading?'返回'+tabButtons[tab].textContent:'返回控制中心';
     attr(back,{title:name,'aria-label':name});
+    close.hidden=!expanded&&!detail;
+    const label=expanded?'收起总统计':'关闭手记，返回总统计';
+    attr(close,{title:label,'aria-label':label});
     brand.textContent=journal.posting?'分享卡':journal.editing?'手记语录':reading?'每日手记':'本机总统计';
     if(reading)stamp.textContent=journal.posting?'':(net()?'扣除已记录缓存':'全部 Token')+' · '+(archive()?'含归档':'未归档');
-    panel.toggleAttribute('data-journal',reading);
-    panel.toggleAttribute('data-postcard',journal.posting);
+    else stamp.textContent=info?.state==='ready'?time(info.recorded_ms,false)+' 更新':'';
+    viewport().toggleAttribute('data-journal',reading);
+    viewport().toggleAttribute('data-postcard',journal.posting);
   }
-  journal.change=()=>{updateHeader();schedule()};
+  journal.change=()=>{
+    updateHeader();
+    reposition?.();
+    if(journal.posting)back.focus({preventScroll:true});
+    else if(dayPage&&!journal.editing){resume(dayPage,true);dayPage=null}
+    schedule();
+  };
+  function endDay(focus=false){
+    if(!journal.active)return;
+    const page=summaryPage;
+    summaryPage=dayPage=null;
+    journal.end();
+    if(!expanded){peek.hidden=dock.dataset.size!=='peek';card.hidden=!peek.hidden}
+    if(page?.dirty)render();
+    else{updateHeader();clock()}
+    if(page&&tab===1)models.querySelector('.ovModels').scrollTop=page.list;
+    resume(page,focus);report();schedule();
+  }
   function backPage(){
-    if(journal.editing){journal.closeEditor();resetScroll();return}
-    if(journal.posting){journal.restore();journal.sync(info);resetScroll();back.focus({preventScroll:true});return}
-    if(journal.active){
-      const target=journal.date;journal.end();tab=0;render();
-      const i=items.findIndex(item=>item.key===target);
-      if(i>=0)inspect(i);
-      resetScroll();schedule();plot.focus({preventScroll:true});return;
-    }
+    if(journal.editing)return journal.closeEditor();
+    if(journal.posting)return journal.restore(info);
+    if(journal.active)return endDay(true);
     api.back();
   }
   function escape(){
@@ -304,8 +346,7 @@
   function key(q){return [q.days,q.project,q.archived??true,q.refresh||0].join('/')}
   function render(){
     painted=true;
-    const reading=journal.active&&expanded;
-    bar.hidden=controls.hidden=footer.hidden=reading;
+    if(journal.active){summaryPage.dirty=true;journal.sync(info);return}
     card.toggleAttribute('data-twin',prefs().homeTwin!==false);
     tabButtons.forEach((b,i)=>attr(b,{'aria-pressed':tab===i}));
     rangeButtons.forEach((b,i)=>attr(b,{'aria-pressed':days===[0,30,7][i]}));
@@ -321,10 +362,9 @@
     archText.textContent=archive()?'含归档':'未归档';
     archiveBtn.title=(archive()?'本次统计包含 ':'本次统计排除 ')+num(history)+' 个归档会话，含子智能体。点此切换。';
     diaryBtn.disabled=!ready;
-    note.hidden=ready||reading;
+    note.hidden=ready;
     note.textContent=info?.state==='unavailable'?'暂时无法读取本机用量。可点刷新重试。':'正在汇总本机用量…';
-    pages.forEach((page,i)=>page.hidden=reading||!ready||tab!==i);
-    stamp.textContent=ready?time(info.recorded_ms,false)+' 更新':'';
+    pages.forEach((page,i)=>page.hidden=!ready||tab!==i);
     peekCount.textContent=ready?num(info.sessions)+' 个主会话  ·  '+short(metric(info.usage))+' tokens':'';
     mark.textContent=ready?num(info.usage.requests)+' 次请求':'';
     footnote.textContent='本机已保存会话 · 跨账号汇总'+(ready&&net()&&info.usage.known<info.usage.input&&tab!==2?' · 仅扣已知缓存':'');
@@ -342,18 +382,16 @@
       }
     }
     if(project&&!info.projects.some(item=>item.key===project)){
-      if(journal.posting)return;
       project=0;requestUpdate();return;
     }
     groups.value=String(project);
     journal.sync(info);
-    if(reading)return;
     if(tab===0)drawSummary();
     if(tab===1)modelPlot.render(info);
     if(tab===2)drawLimits(limits,false);
   }
   function requestUpdate(){
-    info=reports.get(key(query()))||null;modelPlot.clear();journal.end();render();report();schedule();
+    info=reports.get(key(query()))||null;modelPlot.clear();render();report();schedule();
   }
   function receive(value){
     if((value.refresh||0)!==refresh)return;
@@ -366,7 +404,7 @@
     }
     if(id!==key(query()))return;
     pending=false;
-    if(journal.active&&value.state!=='ready'){if(journal.posting)return;journal.end()}
+    if(journal.active&&value.state!=='ready')return;
     const first=!info;
     info=value;render();schedule();
     if(first&&!expanded&&!available)report();
@@ -377,20 +415,25 @@
     else if(dock.matches(':popover-open'))dock.hidePopover();
   }
   function mode(next,center){
+    endDay();
     available=false;conceal();expanded=next;
+    fromCenter=expanded&&center;
     panel.toggleAttribute('data-overview',expanded);
     expand.hidden=expanded;
-    if(expanded){fromCenter=center;panel.append(card);card.hidden=false;render()}
+    if(expanded){panel.append(card);card.hidden=false;render()}
     else{
-      journal.end();updateHeader();clock();painted=false;
+      updateHeader();clock();painted=false;
       if(card.parentNode!==dock)dock.append(card);
     }
   }
-  function position(){
-    const W=innerWidth,H=innerHeight,gap=Math.min(12,Math.floor(W*.025));
-    panel.style.maxHeight=Math.max(120,H-gap*2)+'px';
-    panel.style.left=Math.max(gap,Math.round((W-panel.offsetWidth)/2))+'px';
-    panel.style.top=Math.max(gap,Math.round((H-panel.offsetHeight)/2))+'px';
+  function position(frame){
+    const {width:W,height:H}=frame,gap=Math.min(12,Math.floor(W*.025));
+    // A report opened from the control center keeps its top edge too.
+    const top=summaryPage?Math.max(gap,Math.min(summaryPage.y,H-gap-240)):gap;
+    panel.style.maxHeight=Math.max(0,H-gap-top)+'px';
+    panel.style.setProperty('--ov-room',panel.style.maxHeight);
+    panel.style.left=(frame.left+Math.max(0,Math.round((W-panel.offsetWidth)/2)))+'px';
+    panel.style.top=(frame.top+(summaryPage?top:Math.max(gap,Math.round((H-panel.offsetHeight)/2))))+'px';
     panel.style.transformOrigin='center';
   }
   function request(){
@@ -447,7 +490,7 @@
     const container=anchor.closest(homeContainers);
     if(departing===anchor||!container&&!homeKinds.has(placement))return null;
     // A model refresh alone must not discard an open journal editor.
-    if(!surfaceOnly&&!expanded&&!blank&&!(d.selection==='current'&&!d.updated_ms&&!d.turn?.state&&homeKinds.has(placement)))return null;
+    if(!surfaceOnly&&!expanded&&!journal.active&&!blank&&!(d.selection==='current'&&!d.updated_ms&&!d.turn?.state&&homeKinds.has(placement)))return null;
     return container||root||placed;
   }
   const branch=new Set();
@@ -476,6 +519,7 @@
   }
   function leave(){
     const dismiss=expanded&&!fromCenter;
+    if(!expanded)endDay();
     landing=available=false;conceal();
     if(dismiss)api.dismiss();
     clock();report();
@@ -529,33 +573,32 @@
     }
     const surface=anchor.closest('[data-composer-surface-variant]')||anchor;
     const root=anchor.closest('[data-codex-composer-root]');
-    const rect=surface.getBoundingClientRect();
     const pane=surface.closest('[data-app-shell-main-pane]')||document.body;
-    const edge=pane.getBoundingClientRect();
+    const frame=api.frameOf(surface,layer?dock:page),rect=frame.rect(surface);
+    const gap=pane===document.body?10:12;
+    const maxWidth=Math.round(Math.min(1232,Math.max(1040,frame.width*.73)));
     // The editor can still have its previous minimum width while a file
     // pane is opening. Its rectangle must never override the pane edges.
-    let left=Math.max(10,Math.round(rect.left+Math.max(0,(rect.width-1040)/2)));
-    let right=innerWidth-10;
-    if(pane!==document.body&&edge.width>0){
-      left=Math.max(left,Math.ceil(edge.left+12));
-      right=Math.min(right,edge.right-12);
-    }
+    let left=Math.max(Math.ceil(frame.left+gap),Math.round(rect.left+Math.max(0,(rect.width-maxWidth)/2)));
+    let right=frame.right-gap;
+    let start=layer?12:Math.max(56,Math.ceil(frame.top+10));
+    const band=root&&frame.rect(root);
+    let floor=Math.min(frame.bottom,rect.top,(api.floor()??Infinity)/frame.z,band?.top>0&&rect.top-band.top<130?band.top:rect.top)-15;
     // Some Codex layouts clip their own landing column, or have an open
     // file pane. Stay inside that boundary, including at non-integer zoom.
     if(!layer)for(let n=page;n&&n!==pane&&n!==document.body;n=n.parentElement){
-      if(getComputedStyle(n).overflowX==='visible')continue;
-      const box=n.getBoundingClientRect();
-      if(box.width>0){left=Math.max(left,Math.ceil(box.left));right=Math.min(right,box.right)}
+      const style=getComputedStyle(n);
+      if(style.overflowX==='visible'&&style.overflowY==='visible')continue;
+      const box=frame.rect(n);
+      if(style.overflowX!=='visible'&&box.width>0){left=Math.max(left,Math.ceil(box.left));right=Math.min(right,box.right)}
+      if(style.overflowY!=='visible'&&box.height>0){start=Math.max(start,Math.ceil(box.top));floor=Math.min(floor,box.bottom)}
     }
-    const width=Math.min(1040,Math.floor(right-left));
-    compactWidth=Math.min(width,Math.round(Math.min(676,Math.max(445,Math.min(510,width*.85),width*.68))));
-    let start=layer?12:Math.max(56,pane!==document.body&&edge.height>0?Math.ceil(edge.top+10):0);
-    const band=root?.getBoundingClientRect();
-    let floor=Math.min(rect.top,api.floor()??rect.top,band?.top>0&&rect.top-band.top<130?band.top:rect.top)-15;
+    const width=Math.min(maxWidth,Math.floor(right-left));
+    compactWidth=Math.min(width,Math.round(Math.min(maxWidth*.65,Math.max(445,Math.min(510,width*.85),width*.68))));
     // Reserve the app's own heading and workspace bar. Read rectangles only.
     if(!layer){
       for(const node of pane.querySelectorAll('h1,h2,[role=heading],[data-composer-workspace],[data-workspace-selector],[data-composer-project]')){
-        const b=node.getBoundingClientRect();
+        const b=frame.rect(node);
         if(node.closest('aside,nav,[aria-hidden=true]')||b.width<1||b.height<1||b.right<left||b.left>left+width||b.top>=floor||b.bottom<=start)continue;
         if(b.top-start>floor-b.bottom)floor=b.top-12;
         else start=b.bottom+12;
@@ -575,11 +618,12 @@
     dock.style.setProperty('--ov-compact',compactWidth+'px');
     dock.toggleAttribute('data-spark',size==='mini'&&target>=465&&room>=329);
     dock.toggleAttribute('data-note',size==='short'&&(stretch||room>=467));
-    peek.hidden=size!=='peek';card.hidden=!peek.hidden;
+    peek.hidden=journal.active||size!=='peek';card.hidden=!peek.hidden;
     const mount=homeHost?homeHost.parentNode!==page:!dock.matches(':popover-open');
     if(mount&&homeHost)page.append(homeHost);
-    const origin=homeHost?.getBoundingClientRect()||{left:0,top:0};
+    const origin=homeHost?frame.rect(homeHost):{left:0,top:0};
     const inset=Math.round(Math.min(Math.max(0,(room-585)/2),48));
+    dock.style.setProperty('--ov-room',(room-inset)+'px');
     Object.assign(dock.style,{width:target+'px',left:(left-origin.left)+'px',maxHeight:(room-inset)+'px',top:(start+inset-origin.top)+'px'});
     if(mount){
       if(!painted)render();
@@ -587,14 +631,15 @@
       if(layer)dock.showPopover();
     }
   }
-  function detach(){watchRoute(null);conceal();available=landing=false;clock()}
+  function detach(){endDay();watchRoute(null);conceal();available=landing=false;clock()}
   function dispose(){endNavigation();stopMotion();routeWatch.disconnect();reports.clear();if(timer)clearTimeout(timer);journal.dispose()}
   function journalRequest(){return journal.request(expanded||available)}
   function receiveJournal(entry){
     journal.receive(entry);
+    if(entry?.book&&summaryPage)summaryPage.dirty=true;
     if(entry?.book&&info?.state==='ready'&&!journal.active&&tab===0&&selected>=0)inspect(selected);
   }
-  return {homeHost,get expanded(){return expanded},get fromCenter(){return fromCenter},
+  return {homeHost,get expanded(){return expanded},get fromCenter(){return fromCenter},get reading(){return journal.active&&available},endDay,
     request,preload,receive,journalRequest,receiveJournal,checkRoute,homeSurface:anchor=>!!homePage(anchor,true),
     layout,mode,position,detach,escape,dispose};
 })

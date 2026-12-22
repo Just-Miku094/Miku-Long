@@ -110,6 +110,7 @@
     return fill(pool[(seed+Math.floor(turn/choices.length))%pool.length],day);
   }
   function toggleWriter(open,focus=true){
+    if(open)api.beforeDetail(edit);
     writer.open=open;
     for(const part of [grid,split,wrap,foot,postButton,say])part.hidden=open;
     edit.textContent=open?'返回':'语录';
@@ -187,7 +188,7 @@
   function move(n){choose(shift(key,n))}
   function start(date){
     if(!report||!Number.isFinite(stamp(date)))return;
-    active=true;posting=false;paper.hidden=false;print.hidden=true;
+    active=true;posting=false;surface.hidden=paper.hidden=false;print.hidden=true;
     choose(date);
   }
   function end(){
@@ -207,12 +208,15 @@
   }
   function share(){
     if(!day||!active)return;
+    api.beforeDetail(postButton);
     posting=true;paper.hidden=true;print.hidden=false;
     status.textContent='卡片包含所选日期、用量和手记文字，请先检查再分享。';
     paintCard();onChange();schedule();
   }
-  function restore(){
-    posting=false;paper.hidden=false;print.hidden=true;onChange();schedule();
+  function restore(latest){
+    posting=false;paper.hidden=false;print.hidden=true;
+    if(latest!==report)sync(latest);
+    onChange();schedule();
   }
   async function copyCard(e){
     if(!posting||!e.isTrusted||!canCopy)return;
@@ -301,5 +305,5 @@
   }
   return {sync,start,end,teaser,restore,request:writer.request,receive,
     closeEditor:()=>toggleWriter(false),get editing(){return writer.open},dispose:()=>observer.disconnect(),
-    set change(fn){onChange=fn},get date(){return key},get active(){return active},get posting(){return posting}};
+    set change(fn){onChange=fn},get active(){return active},get posting(){return posting}};
 })

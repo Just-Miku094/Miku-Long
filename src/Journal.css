@@ -1,6 +1,11 @@
 /* Daily page and locally drawn postcard. The palette follows the author. */
-.panel[data-overview][data-journal] {width:min(682px,calc(100vw - 22px))}
-.panel[data-overview][data-postcard] {width:min(656px,calc(100vw - 22px))}
+/* Keep the original dock or report, including its current column width.
+   Hidden summary nodes retain chart selection, list expansion and filters. */
+[data-journal] .overviewCard>:not(.ovHead,.jView) {display:none!important}
+.overviewDock[data-journal] .ovHead {display:flex}
+[data-journal] {overflow-anchor:none}
+[data-journal]:not([data-low]) .ovHead {position:sticky;top:0;z-index:3;background:var(--paper);border-radius:10px}
+[data-journal]:not([data-low]) {scroll-padding-top:46px}
 .jView {--j-tone:var(--j-hue);--j-mist:color-mix(in srgb,var(--j-tone) 8%,var(--ov-bg));min-width:0}
 :host([data-dark]) .jView {--j-tone:var(--j-bright)}
 .jPaper,.jPrint {display:flex;flex-direction:column;gap:13px;min-width:0}
@@ -50,7 +55,9 @@
 .jHours span[data-pick] {background:color-mix(in srgb,var(--j-tone) 13%,transparent)}
 .jHours span[data-peak] i,.jHours span[data-pick] i {background:var(--j-tone)}
 .jFoot,.jPrintTools {justify-content:space-between;flex-wrap:wrap;font-size:11.6px}
-.jPostcard {display:block;width:100%;height:auto;max-width:100%;border-radius:14px;box-shadow:0 0 0 1px var(--ov-line)}
+.jPrint {max-width:620px;margin-inline:auto}
+.jPostcard {display:block;align-self:center;width:auto;height:auto;max-width:100%;
+  max-height:max(296px,calc(var(--ov-room,100vh - 24px) - 134px));border-radius:14px;box-shadow:0 0 0 1px var(--ov-line)}
 .jPrintTools {gap:6px}
 @container(max-width:510px){
   .jGrid {grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -96,7 +103,6 @@
   .jPaper {gap:9px}
   .jHours {height:68px}
   .jAvatar,.jAvatar canvas {height:73px;width:73px}
-  .jPostcard {width:auto;max-height:calc(100vh - 152px);margin:0 auto;object-fit:contain}
 }
 @media(min-width:924px){
   .panel[data-overview] .ovTwin {display:inline-flex}

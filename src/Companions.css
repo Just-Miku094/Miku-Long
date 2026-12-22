@@ -141,17 +141,6 @@
 :host([data-short]) .petSignal {font-size:9px;min-width:13px;min-height:13px;padding:1px}
 .petFx {position:absolute;inset:0;overflow:visible;pointer-events:none;z-index:12}
 .petFlake {opacity:0;text-shadow:0 0 3px #dff7ff44}
-.petLaunch {
-  margin:0 15px 9px;width:calc(100% - 30px);justify-content:flex-start;padding:7px 12px 7px 7px;gap:9px;
-  border-radius:12px;border:1px solid var(--hair);background:var(--white);min-height:46px;
-}
-.petLaunch:hover {background:var(--glass);border-color:var(--chip-stroke)}
-.petChips {display:flex;align-items:flex-end;margin-inline:8px 1px}
-.petChips canvas {display:block;width:27px;height:auto;margin-left:-7px;filter:drop-shadow(0 0 1px var(--white))}
-.petLaunch b {font-size:12.6px;font-weight:640}
-.petCount {margin-left:auto;color:var(--soft);font-size:11.5px}
-.petNext {font-size:20px;line-height:1;color:var(--brand);margin-top:-2px}
-.panel[data-pets] {width:min(415px,calc(100vw - 20px))}
 .petNav {display:grid;grid-template-columns:repeat(3,1fr) repeat(2,1.38fr);gap:2px;margin:0 15px 5px;padding:3px;background:color-mix(in srgb,var(--rail) 56%,transparent);border-radius:10px}
 .petNav button {font-size:12.4px;line-height:1;padding:8px 1px;border-radius:8px;color:var(--soft)}
 .petNav button:hover {color:var(--ink)}
@@ -188,7 +177,7 @@
 .petPaper[data-preview] .petDemoLayer {display:block;position:absolute;--pet-width:min(100cqw,88cqh);
   width:var(--pet-width);aspect-ratio:1;pointer-events:none;left:50%;top:50%;translate:-50% -50%}
 .petDemoLayer .petSignal {right:5%;top:6%;font-size:clamp(13px,calc(var(--pet-width)*.086),21px);padding:.32em .54em}
-@media(max-width:365px){.petDemos button::before{display:none}}
+@container(max-width:343px){.petDemos button::before{display:none}}
 .petPaper[data-preview] canvas {max-height:88%;filter:drop-shadow(0 5px 5px #24204021)}
 .petPaper[data-preview] .note {color:var(--soft)}
 .petPrefs {padding-block:4px 6px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
@@ -224,7 +213,7 @@
 .petRecord[data-done] {background:var(--glass);color:var(--brand);border-color:transparent}
 .petRecord[data-done]::before {content:"✦";color:var(--brand)}
 .petRecord:hover {border-color:var(--chip-stroke)}
-@media(max-width:375px){
+@container(max-width:353px){
   .petPane section,.petFooter,.petNav {margin-inline:10px}
   .petRecord {font-size:10.8px;gap:3px;padding-inline:4px}
   .petNav button {font-size:11.7px}
@@ -288,13 +277,12 @@
 .petPaper .note{color:#566170}
 .petCredit {font-size:11.6px;text-align:center;line-height:1.6}
 .petPaper + .petCredit {margin:8px 0 2px;font-size:13px;font-weight:670;color:var(--ink)}
-@media(max-width:390px){
+@container(max-width:368px){
   .petCards{inset-inline:5px;gap:2px}
   .petCard{padding-inline:0;font-size:10.6px}
   .petCard span {padding-inline:4px}
   .petView{height:124px}
   .petCard .petCheck{right:2px;top:2px}
-  .petChips canvas{width:22px}
   .petCard canvas{max-width:94%}
 }
 @media(max-height:650px){.petView {height:114px}.petCard span{padding-block:2px}.petCards{inset-block:5px}}
@@ -314,7 +302,7 @@
 .petSticker .petCheck {background:transparent;border:0;right:2px;top:2px}
 .petSticker[aria-pressed=true] .petCheck {color:var(--paper);background:var(--brand)}
 .petAttribution {margin:14px 0 4px;text-align:center;font-size:11.4px;line-height:1.6;white-space:pre-line}
-@media(max-width:355px){
+@container(max-width:333px){
   .petNav button{font-size:11px;padding-inline:0}
   .petCard span{font-size:10px;padding-inline:3px}
   .petSelectors button {font-size:11px}

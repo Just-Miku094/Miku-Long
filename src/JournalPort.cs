@@ -130,23 +130,50 @@ namespace Longlong {
         internal JournalPort(JournalBook book,Func<string,string,string> send){this.book=book;this.send=send;}
 
         // Fixed loopback endpoint. No credentials, environment proxies, redirects,
-        // chat content or user-written lines are passed to the gateway.
-        static string Transport(string path,string body){
+        // or other endpoints. The journal builds its own metadata-only prompt.
+        // Studio sends editor text only through a separate, explicit user action.
+        internal static string Transport(string path,string body){
+            return LocalTransport("magpie",path,body);
+        }
+        // Only user-selected local providers. RPC callers cannot supply a URL,
+        // port, proxy or HTTP headers. The journal always stays on MAGPIE.
+        internal static string LocalTransport(string provider,string path,string body){
+            return LocalTransport(provider,path,body,CancellationToken.None,null);
+        }
+        internal static string LocalTransport(string provider,string path,string body,CancellationToken token,Func<Stream,string> events){
+            token.ThrowIfCancellationRequested();
+            string origin;
+            switch(provider){
+                case "magpie":origin="http://127.0.0.1:3425/v1/";break;
+                case "ollama":origin="http://127.0.0.1:11434/v1/";break;
+                case "lmstudio":origin="http://127.0.0.1:1234/v1/";break;
+                case "vllm":origin="http://127.0.0.1:8000/v1/";break;
+                default:throw new InvalidOperationException();
+            }
             if(path!=(body==null?"models":"chat/completions"))throw new InvalidOperationException();
             int limit=body==null?524288:65536;
-            var req=(HttpWebRequest)WebRequest.Create("http://127.0.0.1:3425/v1/"+path);
+            var req=(HttpWebRequest)WebRequest.Create(origin+path);
             req.Method=body==null?"GET":"POST";
-            req.Accept="application/json";
+            req.Accept=events==null?"application/json":"text/event-stream, application/json";
             req.AllowAutoRedirect=false;req.Proxy=null;req.UseDefaultCredentials=false;
             req.KeepAlive=false;req.Timeout=req.ReadWriteTimeout=body==null?6000:30000;
-            using(var timer=new Timer(delegate{req.Abort();},null,req.Timeout,Timeout.Infinite)){
+            using(token.Register(req.Abort))
+            using(var timer=new Timer(delegate{req.Abort();},null,events==null?req.Timeout:90000,Timeout.Infinite)){
+                token.ThrowIfCancellationRequested();
                 if(body!=null){
                     byte[] data=Encoding.UTF8.GetBytes(body);
                     req.ContentType="application/json; charset=utf-8";req.ContentLength=data.Length;
                     using(var s=req.GetRequestStream())s.Write(data,0,data.Length);
                 }
                 using(var reply=(HttpWebResponse)req.GetResponse()){
-                    if(reply.StatusCode!=HttpStatusCode.OK||reply.ContentLength>limit)throw new InvalidDataException();
+                    if(reply.StatusCode!=HttpStatusCode.OK)throw new InvalidDataException();
+                    // Services which return a JSON completion even for stream=true
+                    // stay on the same request. Never resubmit a billable call.
+                    if(events!=null&&String.Equals((reply.ContentType??"").Split(';')[0].Trim(),"text/event-stream",StringComparison.OrdinalIgnoreCase)){
+                        if(reply.ContentLength>StudioPort.StreamLimit)throw new InvalidDataException();
+                        using(var stream=reply.GetResponseStream())return events(stream);
+                    }
+                    if(reply.ContentLength>limit)throw new InvalidDataException();
                     using(var stream=reply.GetResponseStream())
                     using(var memory=new MemoryStream()){
                         byte[] buf=new byte[8192];int read;

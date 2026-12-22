@@ -64,13 +64,17 @@ const check=(v,name)=>{assert.ok(v,name);checks++}
   const loc=s=>p.locator(s)
   const tap=async s=>{await loc(s).click();await step(130)}
   const key=async k=>{await p.keyboard.press(k);await step(120)}
+  const finishWidth=async()=>{
+    await loc('.overviewDock').evaluate(el=>el.getAnimations().forEach(anim=>anim.finish()))
+    await step(48)
+  }
   const status=()=>p.evaluate(()=>globalThis.__longlongCodexPrism_2.status())
   async function feed(total,data=null,command=null){
     await p.evaluate(([t,d,c])=>globalThis.__longlongCodexPrism_2.tick(d,c,null,t),[total,data,command])
     await step(220)
   }
   const recalc=async()=>feed(sample((await status()).overview))
-  const shot=async (name,el='.panel')=>{
+  const shot=async (name,el='.overviewDock:visible,.panel[data-overview]:visible')=>{
     await p.mouse.move(0,0);await step(180)
     await loc(el).screenshot({path:path.join(out,name+'.png'),animations:'disabled'})
   }
@@ -270,7 +274,8 @@ const check=(v,name)=>{assert.ok(v,name);checks++}
   await loc('.jAvatar canvas[data-loaded="'+voices[0].sticker+'"]').waitFor()
   await tap('.jPostButton[title^="制作"]')
   check(await loc('.jPostcard').isVisible()&&!await loc('.ovProject').isVisible(),'share hides controls')
-  check(!/PRIVATE|gpt-6|额度快照|账号信息|Claude|Codex/.test(await loc('.panel').innerText()),'no personal fields on card')
+  await shot('ShareWide')
+  check(!/PRIVATE|gpt-6|额度快照|账号信息|Claude|Codex/.test(await loc('.overviewCard').innerText()),'no personal fields on card')
   const imageData=()=>loc('.jPostcard').evaluate(c=>c.toDataURL())
   const png=await imageData()
   check(await loc('.jPostcard').evaluate(c=>c.width===1240&&c.height===1016),'regular postcard size restored after long personal line')
@@ -293,8 +298,8 @@ const check=(v,name)=>{assert.ok(v,name);checks++}
   await key('Escape')
   check((await loc('.jGrid').innerText()).includes('4,567'),'return to latest data')
   await key('Escape')
-  check(await loc('.ovGrid').isVisible()&&(await status()).open,'journal back to totals')
-  await key('Escape');check(!(await status()).open,'close totals')
+  check(await loc('.ovGrid').isVisible()&&!(await status()).open&&await loc('.overviewDock[data-stretch]').isVisible(),'journal back to wide home totals')
+  await key('Escape');await finishWidth();check(!await loc('.overviewDock[data-stretch]').count(),'collapse wide totals')
   await p.evaluate(()=>document.documentElement.classList.remove('dark'))
   await tap('.ovDiary');await tap('.jAvatar');await shot('Light')
   await key('Escape');await key('Escape')

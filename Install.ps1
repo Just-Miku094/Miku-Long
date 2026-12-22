@@ -78,7 +78,7 @@ try {
                 $savedLink=Join-Path $desktop $binding.name
                 $cacheExe=Join-Path $codexRoot "plugins\cache\$market\longlong-meter\$version\LonglongMeter.exe"
                 if(!(Test-Path -LiteralPath $savedLink -PathType Leaf) -or
-                   ((Get-FileHash -LiteralPath $savedLink).Hash -ne $binding.original -and !(Test-MeterDesktopTarget $savedLink $cacheExe))){
+                   ((Get-FileHash -LiteralPath $savedLink).Hash -ne $binding.original -and !(Test-MeterDesktopTarget $savedLink $cacheExe $dest))){
                     throw '桌面快捷方式已移走或另有修改，已保留现有文件。请先检查插件的桌面绑定。'
                 }
             }

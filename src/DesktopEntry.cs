@@ -9,11 +9,26 @@ using System.Text.RegularExpressions;
 using System.Threading;
 
 namespace Longlong {
-    // Only the explicitly bound desktop shortcut uses this entry point. Neither
-    // MCP initialization nor a normal --auto invocation will ever start Codex.
+    // Only the user's desktop shortcut requests activation. MCP initialization
+    // and --auto never start the client.
     internal static class DesktopEntry {
         const string Family="OpenAI.Codex_2p2nqsd0c76g0";
+        const string AppId=Family+"!App";
         const string Product="longlong-meter@longlong-local";
+        // A direct CreateProcess on ChatGPT.exe can lose the MSIX identity.
+        // Ask Windows to activate the same app as the Start menu, with the
+        // existing local-only arguments only on a previously opted-in cold start.
+        [ComImport,Guid("2E941141-7F97-4756-BA1D-9DECDE894A3D"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IApplicationActivationManager {
+            [PreserveSig]
+            int ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string appId,
+                [MarshalAs(UnmanagedType.LPWStr)] string arguments,uint options,out uint pid);
+        }
+        [DllImport("ole32.dll",ExactSpelling=true)]
+        static extern int CoCreateInstance(ref Guid clsid,IntPtr outer,uint context,ref Guid iid,
+            [MarshalAs(UnmanagedType.Interface)] out IApplicationActivationManager manager);
+        [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+        static extern int GetPackageFamilyName(IntPtr process,ref uint size,StringBuilder name);
         [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
         static extern int GetPackagesByPackageFamily(string family,ref uint count,IntPtr names,ref uint length,IntPtr buffer);
         [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
@@ -51,7 +66,7 @@ namespace Longlong {
                 try{
                     var saved=Json.Parse(File.ReadAllText(Path.Combine(Preferences.Folder,"desktop-binding.json")));
                     return saved.Str("pluginId")==Product && saved.Str("mode")=="composer" &&
-                        saved.Str("appId")==Family+"!App";
+                        saved.Str("appId")==AppId;
                 }catch{return false;}
             }
         }
@@ -82,30 +97,95 @@ namespace Longlong {
             if(!enabled||running)return "";
             return "--remote-debugging-address=127.0.0.1 --remote-debugging-port="+FreeLocalPort().ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
+        static IApplicationActivationManager CreateManager(){
+            Guid clsid=new Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C");
+            Guid iid=typeof(IApplicationActivationManager).GUID;
+            const uint LocalServer=4;
+            IApplicationActivationManager manager;
+            Marshal.ThrowExceptionForHR(CoCreateInstance(ref clsid,IntPtr.Zero,LocalServer,ref iid,out manager));
+            return manager;
+        }
+        static bool Activate(string appId,string arguments){
+            var manager=CreateManager();
+            try{
+                uint pid;
+                int hr=manager.ActivateApplication(appId,arguments,0,out pid);
+                return hr>=0 && pid!=0;
+            }finally{Marshal.ReleaseComObject(manager);}
+        }
+        // On failure restore the ordinary Store route without a debug port.
+        // Never retry via the package's executable or a configurable alias.
+        internal static bool StartBound(bool preferred,bool running,Func<string,string,bool> activate,Action ordinary){
+            try{
+                string arguments=Arguments(preferred,running);
+                if(arguments.Length!=0 && activate(AppId,arguments))return true;
+            }catch(ExternalException){}catch(InvalidCastException){}
+            ordinary();
+            return false;
+        }
+        // This probe does not activate the app or open a debugging connection.
+        internal static object ActivationStatus(){
+            bool marketplace;
+            bool installed=SelectHome(out marketplace);
+            bool ready=false;
+            int error=0;
+            try{
+                var manager=CreateManager();
+                if(manager!=null){Marshal.ReleaseComObject(manager);ready=true;}
+            }catch(Exception e){error=e.HResult;}
+            string identity="unknown";
+            uint pid=Desktop.Pid(Desktop.Find());
+            if(pid!=0)try{
+                using(var p=Process.GetProcessById((int)pid)){
+                    var name=new StringBuilder(256);uint len=(uint)name.Capacity;
+                    int result=GetPackageFamilyName(p.Handle,ref len,name);
+                    const int NoPackage=15700; // APPMODEL_ERROR_NO_PACKAGE
+                    if(result==NoPackage)identity="unpackaged";
+                    else if(result==0)identity=String.Equals(name.ToString(),Family,StringComparison.OrdinalIgnoreCase)?"expected":"other";
+                }
+            }catch(ArgumentException){}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+            bool localReady=false;
+            // Validate ownership with the same checks as the meter. Do not
+            // connect to the port, inspect page contents or output its number.
+            if(pid!=0)try{localReady=ClientPage.Endpoint(pid)!=0;}catch(Exception){}
+            return new {activationReady=ready,error=error,windowIdentity=identity,localReady=localReady,
+                installed=installed,stableLauncher=installed&&marketplace,preferred=installed&&PreferComposer()};
+        }
         internal static object Check(){
             var path=InstalledApp();bool up=AlreadyOpen(path);
             return new {available=path!=null,enabled=Enabled,preferred=PreferComposer(),running=up,localOnly=Arguments(true,false).StartsWith("--remote-debugging-address=127.0.0.1 "),
                 existingAddsFlags=Arguments(true,true)!="",ordinaryAddsFlags=Arguments(false,false)!=""};
         }
-        // Explorer may not inherit a CODEX_HOME set only for a terminal. Resolve
-        // the root from this installation's own versioned cache in that case.
-        internal static void SelectHome(){
-            var folder=new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
-            if(!Regex.IsMatch(folder.Name,@"\A\d+\.\d+\.\d+\z"))return;
-            foreach(var part in new[]{"longlong-meter","longlong-local","cache","plugins"}){
+        // Explorer does not necessarily inherit a terminal's CODEX_HOME.
+        // Derive it only from our two installation layouts, never shortcut args.
+        internal static string HomeFor(string directory){
+            var folder=new DirectoryInfo(directory);
+            bool cache=Regex.IsMatch(folder.Name,@"\A\d+\.\d+\.\d+\z");
+            if(cache)folder=folder.Parent;
+            var layout=cache?new[]{"longlong-meter","longlong-local","cache","plugins"}:
+                new[]{"longlong-meter","plugins","longlong-local","marketplaces","plugins"};
+            foreach(var part in layout){
+                if(folder==null||!String.Equals(folder.Name,part,StringComparison.OrdinalIgnoreCase))return null;
                 folder=folder.Parent;
-                if(folder==null||!String.Equals(folder.Name,part,StringComparison.OrdinalIgnoreCase))return;
             }
-            if(folder.Parent==null)return;
-            var root=folder.Parent.FullName;
-            if(File.Exists(Path.Combine(root,"plugins","marketplaces","longlong-local","longlong-meter.install.json")))
-                Environment.SetEnvironmentVariable("CODEX_HOME",root,EnvironmentVariableTarget.Process);
+            if(folder==null)return null;
+            var marker=Path.Combine(folder.FullName,"plugins","marketplaces","longlong-local","longlong-meter.install.json");
+            try{return Json.Parse(File.ReadAllText(marker)).Str("pluginId")==Product?folder.FullName:null;}
+            catch{return null;}
+        }
+        internal static bool SelectHome(out bool marketplace){
+            var folder=new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
+            marketplace=String.Equals(folder.Name,"longlong-meter",StringComparison.OrdinalIgnoreCase);
+            string home=HomeFor(folder.FullName);
+            if(home==null)return false;
+            Environment.SetEnvironmentVariable("CODEX_HOME",home,EnvironmentVariableTarget.Process);
+            return true;
         }
         static void OpenDefault(){
             var explorer=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
-            using(Process.Start(new ProcessStartInfo(explorer,@"shell:AppsFolder\"+Family+"!App"){UseShellExecute=false})){}
+            using(Process.Start(new ProcessStartInfo(explorer,@"shell:AppsFolder\"+AppId){UseShellExecute=false})){}
         }
-        internal static void Open(){
+        internal static void Open(bool installed){
             using(var gate=new Mutex(false,@"Local\Longlong.CodexMeter.Desktop")){
                 try{if(!gate.WaitOne(0))return;}catch(AbandonedMutexException){}
                 try{
@@ -116,15 +196,13 @@ namespace Longlong {
                         return;
                     }
                     string path=InstalledApp();
-                    if(path==null||!Enabled){OpenDefault();return;}
+                    bool preferred=installed&&path!=null&&PreferComposer();
                     bool running=AlreadyOpen(path);
-                    var info=new ProcessStartInfo(path,Arguments(PreferComposer(),running)){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(path)};
-                    using(var launched=Process.Start(info)){
-                        // Serialize a double click during a cold start. Do not wait on
-                        // the lifetime of the app, and do not stop an existing client.
-                        if(!running)for(int i=0;i<60&&Desktop.Find()==IntPtr.Zero&&!launched.HasExited;i++)Thread.Sleep(100);
+                    if(StartBound(preferred,running,Activate,OpenDefault)){
+                        // Keep the mutex during window creation to absorb a second click.
+                        for(int i=0;i<60&&Desktop.Find()==IntPtr.Zero;i++)Thread.Sleep(100);
                     }
-                }catch{OpenDefault();}
+                }
                 finally{gate.ReleaseMutex();}
             }
         }

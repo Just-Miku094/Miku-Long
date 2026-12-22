@@ -23,6 +23,7 @@ try{
     $companionAssets=@('/resource:src\Layer.js,Layer.js','/resource:src\Companions.js,Companions.js','/resource:src\Motion.js,Motion.js','/resource:src\Actions.js,Actions.js','/resource:src\Companions.css,Companions.css','/resource:assets\gijinka\catalog.json,catalog.json','/resource:assets\gijinka\actions\frames.json,frames.json')
     $companionAssets+='/resource:src\Center.js,Center.js','/resource:src\Center.css,Center.css','/resource:src\Overview.js,Overview.js','/resource:src\Overview.css,Overview.css'
     $companionAssets+='/resource:src\Journal.js,Journal.js','/resource:src\JournalWriter.js,JournalWriter.js','/resource:src\Journal.css,Journal.css','/resource:src\Glass.css,Glass.css','/resource:src\ModelPlot.js,ModelPlot.js','/resource:assets\journal\lines.json,lines.json'
+    $companionAssets+='/resource:src\Studio.css,Studio.css','/resource:src\Studio.js,Studio.js','/resource:src\StudioSchema.json,StudioSchema.json','/resource:src\StudioLocale.json,StudioLocale.json','/resource:src\StudioSkin.js,StudioSkin.js','/resource:src\StudioWorkspace.js,StudioWorkspace.js','/resource:src\StudioAssist.js,StudioAssist.js','/resource:src\StudioStage.js,StudioStage.js','/resource:src\StudioStorage.js,StudioStorage.js','/resource:src\StudioInsights.js,StudioInsights.js'
     $voices=Get-Content -LiteralPath 'assets\journal\lines.json' -Raw -Encoding UTF8 | ConvertFrom-Json
     if($voices.Count -ne 4){throw 'Expected four companion voices'}
     $sheets=@('lift-sun','lift-moon','home','air-moon','air-sun','land-moon','land-sun','tumble','office-claude')
@@ -52,27 +53,27 @@ try{
         if($LASTEXITCODE){throw 'Probe build failed'}
     }
     if($Target -in 'All','Tests'){
-        & $csc @common '/target:exe' "/out:$dest\Tests.exe" 'src\Usage.cs' 'src\Source.cs' 'src\LocalTotals.cs' 'src\Placement.cs' 'src\JournalPort.cs' 'tests\Tests.cs'
+        & $csc @common '/target:exe' "/out:$dest\Tests.exe" 'src\Usage.cs' 'src\Source.cs' 'src\LocalTotals.cs' 'src\Placement.cs' 'src\JournalPort.cs' 'src\StudioPort.cs' 'tests\Tests.cs'
         if($LASTEXITCODE){throw 'Test build failed'}
         & "$dest\Tests.exe"
         if($LASTEXITCODE){throw 'Checks failed'}
     }
     if($Target -in 'All','Interactions'){
-        & $csc @common @ui '/target:exe' "/out:$dest\Interactions.exe" '/main:Longlong.Meter' '/win32manifest:src\app.manifest' '/r:System.Management.dll' @companionAssets '/resource:src\Prism.js,Prism.js' '/resource:src\Prism.css,Prism.css' '/resource:src\Instrument.css,Instrument.css' '/resource:src\Panel.xaml,Panel.xaml' '/resource:src\Bar.xaml,Bar.xaml' 'src\Usage.cs' 'src\Source.cs' 'src\LocalTotals.cs' 'src\Placement.cs' 'src\JournalPort.cs' 'src\Windows.cs' 'src\Composer.cs' 'src\Views.cs' 'src\Meter.cs' 'src\DesktopEntry.cs' 'src\ClientPage.cs' 'src\Layer.cs' 'src\Embed.cs' 'src\Program.cs' 'tests\Interactions.cs'
+        & $csc @common @ui '/target:exe' "/out:$dest\Interactions.exe" '/main:Longlong.Meter' '/win32manifest:src\app.manifest' '/r:System.Management.dll' @companionAssets '/resource:src\Prism.js,Prism.js' '/resource:src\Prism.css,Prism.css' '/resource:src\Instrument.css,Instrument.css' '/resource:src\Panel.xaml,Panel.xaml' '/resource:src\Bar.xaml,Bar.xaml' 'src\Usage.cs' 'src\Source.cs' 'src\LocalTotals.cs' 'src\Placement.cs' 'src\JournalPort.cs' 'src\StudioPort.cs' 'src\Windows.cs' 'src\Composer.cs' 'src\Views.cs' 'src\Meter.cs' 'src\DesktopEntry.cs' 'src\ClientPage.cs' 'src\Layer.cs' 'src\Embed.cs' 'src\Program.cs' 'tests\Interactions.cs'
         if($LASTEXITCODE){throw 'Interaction test build failed'}
         Copy-Item -LiteralPath 'src\App.config' -Destination "$dest\Interactions.exe.config" -Force
         & "$dest\Interactions.exe"
         if($LASTEXITCODE){throw 'Interaction checks failed'}
     }
     if($Target -in 'All','Composer'){
-        & $csc @common @ui '/target:exe' "/r:$framework\WPF\UIAutomationProvider.dll" "/out:$dest\ComposerCheck.exe" '/win32manifest:src\app.manifest' 'src\Usage.cs' 'src\Source.cs' 'src\LocalTotals.cs' 'src\Placement.cs' 'src\JournalPort.cs' 'src\Windows.cs' 'src\Composer.cs' 'tests\ComposerCheck.cs'
+        & $csc @common @ui '/target:exe' "/r:$framework\WPF\UIAutomationProvider.dll" "/out:$dest\ComposerCheck.exe" '/win32manifest:src\app.manifest' 'src\Usage.cs' 'src\Source.cs' 'src\LocalTotals.cs' 'src\Placement.cs' 'src\JournalPort.cs' 'src\StudioPort.cs' 'src\Windows.cs' 'src\Composer.cs' 'tests\ComposerCheck.cs'
         if($LASTEXITCODE){throw 'Composer test build failed'}
         Copy-Item -LiteralPath 'src\App.config' -Destination "$dest\ComposerCheck.exe.config" -Force
         & "$dest\ComposerCheck.exe"
         if($LASTEXITCODE){throw 'Composer tests failed'}
     }
     if($Target -in 'All','Layer'){
-        & $csc @common @ui '/target:exe' "/out:$dest\LayerCheck.exe" '/main:Longlong.CompanionLayer' '/win32manifest:src\app.manifest' '/r:System.Management.dll' @companionAssets '/resource:src\Prism.js,Prism.js' '/resource:src\Prism.css,Prism.css' '/resource:src\Instrument.css,Instrument.css' 'src\Usage.cs' 'src\Source.cs' 'src\LocalTotals.cs' 'src\Placement.cs' 'src\JournalPort.cs' 'src\Windows.cs' 'src\Layer.cs' 'src\Embed.cs' 'tests\LayerCheck.cs'
+        & $csc @common @ui '/target:exe' "/out:$dest\LayerCheck.exe" '/main:Longlong.CompanionLayer' '/win32manifest:src\app.manifest' '/r:System.Management.dll' @companionAssets '/resource:src\Prism.js,Prism.js' '/resource:src\Prism.css,Prism.css' '/resource:src\Instrument.css,Instrument.css' 'src\Usage.cs' 'src\Source.cs' 'src\LocalTotals.cs' 'src\Placement.cs' 'src\JournalPort.cs' 'src\StudioPort.cs' 'src\Windows.cs' 'src\Layer.cs' 'src\Embed.cs' 'tests\LayerCheck.cs'
         if($LASTEXITCODE){throw 'Layer test build failed'}
         Copy-Item -LiteralPath 'src\App.config' -Destination "$dest\LayerCheck.exe.config" -Force
         & "$dest\LayerCheck.exe"
@@ -81,7 +82,7 @@ try{
     if($Target -in 'All','App'){
         $outName='LonglongMeter.exe'
         & (Join-Path $PSScriptRoot 'New-Icon.ps1') -Destination "$dest\meter.ico"
-        & $csc @common @ui '/target:winexe' "/win32icon:$dest\meter.ico" "/out:$dest\$outName" '/win32manifest:src\app.manifest' '/r:System.Management.dll' @companionAssets '/resource:src\Prism.js,Prism.js' '/resource:src\Prism.css,Prism.css' '/resource:src\Instrument.css,Instrument.css' '/resource:src\Panel.xaml,Panel.xaml' '/resource:src\Bar.xaml,Bar.xaml' 'src\Usage.cs' 'src\Source.cs' 'src\LocalTotals.cs' 'src\Placement.cs' 'src\JournalPort.cs' 'src\Windows.cs' 'src\Composer.cs' 'src\Views.cs' 'src\Meter.cs' 'src\DesktopEntry.cs' 'src\ClientPage.cs' 'src\Layer.cs' 'src\Embed.cs' 'src\Program.cs'
+        & $csc @common @ui '/target:winexe' "/win32icon:$dest\meter.ico" "/out:$dest\$outName" '/win32manifest:src\app.manifest' '/r:System.Management.dll' @companionAssets '/resource:src\Prism.js,Prism.js' '/resource:src\Prism.css,Prism.css' '/resource:src\Instrument.css,Instrument.css' '/resource:src\Panel.xaml,Panel.xaml' '/resource:src\Bar.xaml,Bar.xaml' 'src\Usage.cs' 'src\Source.cs' 'src\LocalTotals.cs' 'src\Placement.cs' 'src\JournalPort.cs' 'src\StudioPort.cs' 'src\Windows.cs' 'src\Composer.cs' 'src\Views.cs' 'src\Meter.cs' 'src\DesktopEntry.cs' 'src\ClientPage.cs' 'src\Layer.cs' 'src\Embed.cs' 'src\Program.cs'
         if($LASTEXITCODE){throw 'Application build failed'}
         Copy-Item -LiteralPath 'src\App.config' -Destination "$dest\$outName.config" -Force
     }

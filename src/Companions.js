@@ -2,7 +2,7 @@
 (function createCompanions(api) {
   'use strict';
   const {el,attr,css,button,listen,choices,toggle,update,show,schedule,defaults,catalog,stills,prefs,createMotion,
-         stage,options,appearance,sheet,testing,isDark,isOpen}=api;
+         stage,sheet,testing,isDark,isOpen}=api;
   const motion=createMotion();
   const fullArt=!stills.poseGallery;
   const ids=[0,1,2,3],names=['GPT','Gemini','Claude','DeepSeek'],avatars=['gpt-dragon','gemini','claude','deepseek'];
@@ -25,6 +25,7 @@
   const opt=prefs();
   for(const [k,val] of Object.entries(defaults))if(opt[k]===undefined)opt[k]=val;
   if(!Array.isArray(opt.petX))opt.petX=[opt.petX,-1,-1,-1];
+  const enabled=()=>prefs().pets&&prefs().studio?.petTools!==false;
   const chosen=i=>Boolean(prefs().petMask&(1<<i));
   const look=i=>catalog[i].options[prefs().petLook[i]]||catalog[i].options[0];
   const clamp=(n,lo,hi)=>Math.min(Math.max(n,lo),hi);
@@ -146,13 +147,6 @@
   const particles=attr(el('div','petFx',group),{'aria-hidden':true});
   const flakes=Array.from({length:14},()=>el('i','petFlake',particles));
   let nextFlake=0;
-  const gateway=button(options,'petLaunch','AI 娘桌宠设置',()=>show('pets'));
-  options.insertBefore(gateway,appearance);
-  const lineup=el('span','petChips',gateway);
-  const minis=ids.map(()=>canvas(lineup,'',88));
-  el('b','',gateway,'AI 娘桌宠');
-  const summary=el('span','petCount',gateway);
-  el('span','petNext',gateway,'›');
   const nav=attr(el('div','petNav',stage),{role:'group','aria-label':'桌宠设置分类'});
   const tabs=[],pages=[];
   let pictureToken=0,previewTimer=0;
@@ -457,13 +451,13 @@
   const observer=new ResizeObserver(schedule);
   const shell=new MutationObserver(schedule);
   function playfield(){
-    const s=shelf.getBoundingClientRect();
-    const p=pane?.isConnected&&pane.getBoundingClientRect();
+    const frame=api.frameOf(body,shelf),s=frame.rect(shelf);
+    const p=pane?.isConnected&&frame.rect(pane);
     // A real conversation excludes the sidebar, title bar and split editor.
     // Some Codex versions expose only the composer, in which case use the viewport.
     const usable=p&&p.height>geo.size&&p.width>=geo.w&&p.top<s.bottom-geo.size&&p.right>s.left&&p.left<s.right;
-    const left=usable?Math.max(0,p.left):0,right=usable?Math.min(innerWidth,p.right):innerWidth;
-    const top=usable?Math.max(0,p.top):0;
+    const left=usable?Math.max(frame.left,p.left):frame.left,right=usable?Math.min(frame.right,p.right):frame.right;
+    const top=usable?Math.max(frame.top,p.top):frame.top;
     const r={x:s.left,y:s.bottom,left:left-s.left+geo.w/2+2,right:right-s.left-geo.w/2-2,
       top:Math.max(0,s.bottom-top-geo.size-3)};
     if(airborne&&(!pinned||pinned.x!==r.x||pinned.y!==r.y)){
@@ -527,18 +521,18 @@
   // The landing composer has a computer / project strip above the input.
   // It may be a sibling of the visible surface or of an outer drop target.
   // Inspect geometry and roles only. Never inspect the folder or draft text.
-  function workspaceBand(surface){
+  function workspaceBand(surface,frame){
     const root=surface.closest('[data-codex-composer-root]');
     if(api.layer)return root;
     const placement=root?.getAttribute('data-composer-placement');
     const landing=!!placement&&placement!=='thread';
-    const r=surface.getBoundingClientRect();
-    const reserved=shelf.isConnected&&!workspace?shelf.getBoundingClientRect().height:0;
+    const r=frame.rect(surface);
+    const reserved=shelf.isConnected&&!workspace?frame.rect(shelf).height:0;
     const explicit='[data-workspace],[data-composer-workspace],[data-workspace-selector],[data-composer-project],[data-project-picker]';
     for(let p=surface,i=0;p&&i<8&&p!==document.body;i++,p=p.parentElement){
       for(let a=p.previousElementSibling;a;a=a.previousElementSibling){
         if(a===shelf||a.hidden||a.matches('[role=timer],[role=status]'))continue;
-        const box=a.getBoundingClientRect();
+        const box=frame.rect(a);
         if(!box.height||!box.width)continue;
         const gap=r.top-box.bottom;
         if(box.height<16||box.height>110||gap>reserved+32||gap< -48)break;
@@ -557,12 +551,12 @@
     if(landing&&root)return root;
     return null;
   }
-  function alignWorkspace(surface){
-    if(!workspace)return;
-    const r=surface.getBoundingClientRect(),row=workspace.getBoundingClientRect();
-    const floor=Math.min(r.top,row.height&&row.top<r.top&&r.top-row.top<130?row.top:r.top);
-    const s=shelf.getBoundingClientRect();
-    const offset=workspaceOffset+floor-s.bottom,left=workspaceLeft+r.left-s.left;
+  function alignWorkspace(surface,frame=api.frameOf(surface,surface.parentElement)){
+    const r=frame.rect(surface),row=workspace&&frame.rect(workspace);
+    const floor=row?.height&&row.top<r.top&&r.top-row.top<130?row.top:r.top;
+    const s=frame.rect(shelf);
+    const offset=workspace?workspaceOffset+floor-s.bottom:0;
+    const left=workspaceLeft+Math.max(frame.left,r.left)-s.left;
     if(Math.abs(offset-workspaceOffset)>.05||Math.abs(left-workspaceLeft)>.05){
       workspaceOffset=offset;workspaceLeft=left;
       shelf.style.setProperty('translate',left+'px '+offset+'px');
@@ -571,8 +565,9 @@
   function place(transition=false){
     const p=prefs(),surface=body.closest('[data-composer-surface-variant]')||body;
     const parent=surface.parentElement;
-    if(!p.pets||!parent||blocked()||input?.isConnected!==true||parent===document.body && !testing)return hide();
-    const band=workspaceBand(surface),changed=band!==workspace;
+    if(!enabled()||!parent||blocked()||input?.isConnected!==true||parent===document.body && !testing)return hide();
+    const frame=api.frameOf(surface,parent);
+    const band=workspaceBand(surface,frame),changed=band!==workspace;
     if(changed){
       if(workspace&&workspace!==parent&&workspace!==surface)observer.unobserve(workspace);
       workspace=band;workspaceOffset=workspaceLeft=0;
@@ -581,12 +576,12 @@
       shelf.toggleAttribute('data-workspace-rim',!!band);
       if(band)shelf.style.setProperty('height','0px');
     }
-    const r=surface.getBoundingClientRect();
-    const bandRect=band?.getBoundingClientRect();
+    const r=frame.rect(surface);
+    const bandRect=band&&frame.rect(band);
     const floor=bandRect?.height&&r.top-bandRect.top<130?Math.min(bandRect.top,r.top):r.top;
-    const width=Math.floor(Math.min(r.width,innerWidth-4)),spare=band?
-      Math.floor(Math.min(r.top,floor)-28):innerHeight-r.height-145;
-    if(width<148||spare<39||r.bottom<1||r.top>innerHeight)return hide();
+    const width=Math.floor(Math.min(r.right,frame.right)-Math.max(r.left,frame.left));
+    const spare=Math.floor(Math.min(floor-frame.top-16,band?floor-28:frame.height-r.height-145));
+    if(width<148||spare<39||r.bottom<frame.top+1||r.top>frame.bottom)return hide();
     const toyWidth=p.petToy&&width>=244?Math.min(42,Math.floor(width*.12)):0;
     const inset=Math.min(22,Math.round(width*.035)),start=inset+toyWidth+(toyWidth?8:0);
     const room=width-start-inset;
@@ -597,7 +592,7 @@
         Math.floor(room/stacks.length-2),Math.floor(spare/(1+.92*(height-1)))));
     const w=size,stride=Math.floor(.92*size),shelfHeight=size+stride*(height-1);
     const lo=start+w/2,hi=width-inset-w/2;
-    const key=JSON.stringify([width,stacks,size,lo,hi,p.petX,p.petToy,p.petSize,!!band]);
+    const key=JSON.stringify([width,stacks,size,lo,hi,p.petX,p.petToy,p.petSize,!!band,frame.z]);
     const mount=shelf.parentNode!==parent || shelf.nextSibling!==surface;
     if(mount){
       release();stopMotion();
@@ -613,16 +608,16 @@
     if(band&&(mount||changed))observer.observe(band);
     if(api.layer)rail.style.clipPath=api.layer.clip();
     if(!mount&&!changed&&!transition&&key===lastLayout&&visible){
-      alignWorkspace(surface);
+      alignWorkspace(surface,frame);
       if(airborne){playfield();if(drag?.moved)dragPoint(drag,drag.cx,drag.cy,false)}
       return;
     }
     const moving=transition||drag||flights.length||roam||heroes.some(h=>h.recovery);
     if(!moving&&geo)stopMotion();
-    const oldRect=moving?shelf.getBoundingClientRect():null;
+    const oldRect=moving?frame.rect(shelf):null;
     lastLayout=key;visible=true;
-    css(shelf,{'height':(band?0:shelfHeight)+'px',width:band?width+'px':'100%'});
-    alignWorkspace(surface);
+    css(shelf,{'height':(band?0:shelfHeight)+'px',width:width+'px'});
+    alignWorkspace(surface,frame);
     shelf.style.setProperty('--pet-size',size+'px');
     shelf.style.setProperty('--pet-width',w+'px');
     shelf.toggleAttribute('data-short',size<=40);
@@ -639,7 +634,7 @@
     for(const g of groups){g.home=Math.max(last+distance,g.home);last=g.home}
     last=hi+distance;
     for(const g of groups.slice().reverse()){g.home=Math.min(last-distance,g.home);last=g.home}
-    geo={size,w,stride,lo,hi,groups,distance,height,width};
+    geo={size,w,stride,lo,hi,groups,distance,height,width,z:frame.z};
     if(height!==4)cancelWobble();
     if(roam){
       const trip=roam,i=groups.findIndex(g=>g.id===trip.group[0].id);
@@ -657,7 +652,7 @@
       }
     }
     for(const h of heroes)h.btn.hidden=!chosen(h.id);
-    const after=moving?shelf.getBoundingClientRect():null;
+    const after=moving?frame.rect(shelf):null;
     for(const g of groups)g.stack.forEach((i,d)=>{
       const h=heroes[i];h.root=g.id;h.depth=d;
       h.btn.dataset.depth=String(d);
@@ -685,7 +680,7 @@
   }
   function check() {
     if(!body||!input?.isConnected)return;
-    if(!prefs().pets || blocked()){if(visible)hide();return}
+    if(!enabled() || blocked()){if(visible)hide();return}
     if(!shelf.isConnected || !visible || !shelf.nextSibling?.contains(body)||workspace&&!workspace.isConnected)schedule();
     else if(workspace)alignWorkspace(body.closest('[data-composer-surface-variant]')||body);
     if(lastNight!==night())theme(isDark());
@@ -1260,13 +1255,13 @@
     }
     const s=shelf.getBoundingClientRect();
     const hit={lead:h,moving,px:e.clientX,py:e.clientY,cx:e.clientX,cy:e.clientY,
-      grabX:e.clientX-s.left-h.x,grabY:s.bottom-e.clientY-h.y,sourceY:h.y,
+      grabX:(e.clientX-s.left)/geo.z-h.x,grabY:(s.bottom-e.clientY)/geo.z-h.y,sourceY:h.y,
       pointer:e.pointerId,moved:false,caught,asleep:h.asleep,samples:[],swing:h.rotation,swingV:0,side:0};
     hit.sign=hit.grabX< -geo.w*.11?-1:1;
     hit.start=Date.now();hit.held=false;
     drag=hit;
     h.btn.setPointerCapture(e.pointerId);
-    motion.track(hit.samples,e.clientX,-e.clientY,performance.now());
+    motion.track(hit.samples,e.clientX/geo.z,-e.clientY/geo.z,performance.now());
     if(caught)dragPoint(hit,e.clientX,e.clientY,false);
     wake(h);
   }
@@ -1294,10 +1289,10 @@
     const now=performance.now();
     const p=reduced.matches?1:motion.smooth(clamp((now-d.pin.start)/145,0,1));
     d.latched=p===1;
-    const x=clamp(cx-field.x-(d.grabX*(1-p)+d.pin.x*geo.size*p),field.left,field.right);
-    const y=clamp(field.y-cy-(d.grabY*(1-p)+d.pin.y*geo.size*p),0,field.top);
+    const x=clamp(cx/geo.z-field.x-(d.grabX*(1-p)+d.pin.x*geo.size*p),field.left,field.right);
+    const y=clamp(field.y-cy/geo.z-(d.grabY*(1-p)+d.pin.y*geo.size*p),0,field.top);
     if(y-d.sourceY>geo.size*.6)discover(4);
-    if(track)motion.track(d.samples,cx,-cy,now);
+    if(track)motion.track(d.samples,cx/geo.z,-cy/geo.z,now);
     const span=(d.moving.length-1)*geo.stride,left=x-field.left,right=field.right-x;
     const room=d.side===1?right:left,other=d.side===1?left:right;
     if(!d.turn&&field.top-y>=span)d.side=0;
@@ -1323,7 +1318,7 @@
       const now=performance.now();
       for(const p of raw){
         const t=now-Math.max(0,e.timeStamp-p.timeStamp);
-        if(t>drag.samples.at(-1).t&&t<now)motion.track(drag.samples,p.clientX,-p.clientY,t);
+        if(t>drag.samples.at(-1).t&&t<now)motion.track(drag.samples,p.clientX/geo.z,-p.clientY/geo.z,t);
       }
     }
     dragPoint(drag,e.clientX,e.clientY);
@@ -1831,13 +1826,10 @@
   }
   function refreshControls(){
     const p=prefs();
-    summary.textContent=p.pets?ids.filter(chosen).length+' 位出场':'已关闭';
     for(const i of ids){
       const [key,label]=look(i),h=heroes[i],{card,portrait}=portraits[i];
       card.setAttribute('aria-pressed',String(chosen(i)&&p.pets));
-      minis[i].hidden=p.pets&&!chosen(i);
-      minis[i].style.opacity=p.pets?'1':'.48';
-      sticker(portrait,key);sticker(minis[i],key);
+      sticker(portrait,key);
       if(!h.figure.dataset.source||isOpen()||!p.petFaces||!p.pets||!chosen(i))sticker(h.figure,key);
       if(!h.btn.hasAttribute('data-await-help'))h.finger.textContent=names[i]+' · '+label;
     }
@@ -1867,12 +1859,12 @@
     }
     if(controls!==lastControls){lastControls=controls;refreshControls()}
     onTask(data);
-    if(!p.pets&&visible)hide();
+    if(!enabled()&&visible)hide();
     else arm();
   }
   return {
     theme,layout,check,refresh,detach,supply,sticker,
-    floor:()=>visible&&geo&&shelf.isConnected?shelf.getBoundingClientRect().bottom-geo.size-(geo.height-1)*geo.stride:null,
+    floor:()=>visible&&geo&&shelf.isConnected?shelf.getBoundingClientRect().bottom-(geo.size+(geo.height-1)*geo.stride)*geo.z:null,
     preserve:()=>({petJournal:prefs().petJournal}),
     panel(open,settings){
       cancelPreview();
@@ -1902,7 +1894,7 @@
           state:h.flight?'air':drag?.moving.includes(h)&&drag.moved?'held':h.recovery?(h.recovery.solid?'steady':'stumble'):h.impact?'contact':roam?.group.includes(h)?'visiting':'home'};
       }):[];
       const first=members[0];
-      return {enabled:prefs().pets,visible:mounted,count:members.length,character:first?.key,pose:first?.pose,
+      return {enabled:enabled(),visible:mounted,count:members.length,character:first?.key,pose:first?.pose,
         frequency:prefs().petFrequency,exchange:social?[social.sender.id,social.receiver.id]:null,wobbling:!!wobble,
         size:geo?.size||0,workspace:!!workspace,asleep:members.length>0&&members.every(m=>m.asleep),paused:document.hidden||isOpen(),animated:canRoam()||physics(),effects:effects(),falling:flights.length,carrying:!!drag?.moved,layer:airborne,excursion:!!roam,height:geo?.height||0,
         bounds:first?.bounds||null,members};

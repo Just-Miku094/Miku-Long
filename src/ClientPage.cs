@@ -150,6 +150,7 @@ namespace Longlong {
             var signal=((IAsyncResult)Next()).AsyncWaitHandle;
             return WaitHandle.WaitAny(new[]{wake,signal},delay)==1&&IsSignal(Take(CancellationToken.None));
         }
+        internal Obj Assistant(){return Evaluate(Api+"?.assistant()");}
         internal Obj Status(){return Evaluate(Api+"?.status()");}
         Obj Call(string method,object args) {
             int id=++sequence;
@@ -171,7 +172,7 @@ namespace Longlong {
         }
         public Obj Mount(Stats data,Func<bool> current,Action<Obj> started) {
             if(!attached)throw new InvalidOperationException();
-            var css=Asset("Prism.css")+"\n"+Asset("Instrument.css")+"\n"+Asset("Companions.css")+"\n"+Asset("Center.css")+"\n"+Asset("Overview.css")+"\n"+Asset("Journal.css")+"\n"+Asset("Glass.css");
+            var css=Asset("Prism.css")+"\n"+Asset("Instrument.css")+"\n"+Asset("Companions.css")+"\n"+Asset("Center.css")+"\n"+Asset("Overview.css")+"\n"+Asset("Journal.css")+"\n"+Asset("Glass.css")+"\n"+Asset("Studio.css");
             // Each message stays well below the Framework serializer limit. Only
             // embedded images are sent, once per mount, never on usage updates.
             var artwork=Assembly.GetExecutingAssembly().GetManifestResourceNames();
@@ -179,7 +180,7 @@ namespace Longlong {
             int length=0;
             var result=Evaluate(Asset("Prism.js").Trim()+"("+Json.Dump(css)+","+Json.Dump(PanelOptions.Load())+","+Json.Dump(data.DisplayData())+",false,"+
                 Asset("Companions.js").Trim()+","+Asset("catalog.json").Trim()+","+LocalPage.ArtOptions()+","+Asset("Motion.js").Trim()+","+
-                Asset("Actions.js").Trim()+","+Asset("frames.json").Trim()+","+Asset("Center.js").Trim()+","+Asset("Overview.js").Trim()+","+Asset("Journal.js").Trim()+","+Asset("JournalWriter.js").Trim()+","+Asset("ModelPlot.js").Trim()+","+Asset("lines.json").Trim()+")");
+                Asset("Actions.js").Trim()+","+Asset("frames.json").Trim()+","+Asset("Center.js").Trim()+","+Asset("Overview.js").Trim()+","+Asset("Journal.js").Trim()+","+Asset("JournalWriter.js").Trim()+","+Asset("ModelPlot.js").Trim()+","+Asset("lines.json").Trim()+",null,"+LocalPage.Studio()+")");
             installed=result!=null&&result.ContainsKey("available");
             if(!installed)return null;
             started(result);
@@ -203,9 +204,9 @@ namespace Longlong {
             if(pictures.Count>0)result=Evaluate(Api+".pictures("+Json.Dump(pictures)+")");
             return result;
         }
-        public Obj Update(Stats data,bool reveal,long ack,object overview,object journal) {
+        public Obj Update(Stats data,bool reveal,long ack,object overview,object journal,object assistant) {
             string action=reveal?"show":"";
-            return Evaluate(Api+"?.tick("+(data==null?"null":Json.Dump(data.DisplayData()))+","+Json.Dump(action)+","+ack.ToString(System.Globalization.CultureInfo.InvariantCulture)+","+Json.Dump(overview)+","+Json.Dump(journal)+")");
+            return Evaluate(Api+"?.tick("+(data==null?"null":Json.Dump(data.DisplayData()))+","+Json.Dump(action)+","+ack.ToString(System.Globalization.CultureInfo.InvariantCulture)+","+Json.Dump(overview)+","+Json.Dump(journal)+","+Json.Dump(assistant)+")");
         }
         public void Dispose(){
             if(installed && socket.State==WebSocketState.Open) {
@@ -281,6 +282,7 @@ namespace Longlong {
                 uint owner=pid;
                 if(owner==0){wake.WaitOne(1200);continue;}
                 try{
+                    using(var studio=new StudioPort())
                     using(var page=new ClientPage()){
                         if(!page.Connect(owner))throw new InvalidOperationException();
                         Func<bool> current=delegate{return !halted&&pid==owner;};
@@ -293,6 +295,7 @@ namespace Longlong {
                         });
                         int misses=0;object lastOverview=null;
                         var journal=new JournalPort();
+                        // The model transport is scoped to this connection, including reconnects.
                         var clock=Stopwatch.StartNew();
                         long nextRead=0,recheck=0;
                         while(current()&&state!=null){
@@ -308,7 +311,7 @@ namespace Longlong {
                             }
                             if(Yes(state,"exit")){Exit=true;return;}
                             var request=ReportFor(state);
-                            int interval=Yes(state,"switching")?75:Yes(state,"open")?300:750;
+                            int interval=Yes(state,"switching")?75:state.Number("assistant",0)>0?155:Yes(state,"open")?300:750;
                             long now=clock.ElapsedMilliseconds;
                             if(recheck>now)interval=(int)Math.Min(recheck-now,interval);
                             bool pulse=!show&&page.WaitForChange(wake,interval);
@@ -334,7 +337,7 @@ namespace Longlong {
                                 expired!=wasExpired||secondExpired!=weekExpired;
                             wasExpired=expired;weekExpired=secondExpired;
                             object overview=totals.Poll(request);
-                            state=page.Update(change||Yes(state,"switching")?next:null,reveal,ack,overview==lastOverview?null:overview,journal.Poll(state.Map("journal")));
+                            state=page.Update(change||Yes(state,"switching")?next:null,reveal,ack,overview==lastOverview?null:overview,journal.Poll(state.Map("journal")),studio.Poll(state.Number("assistant",0),page.Assistant));
                             if(overview!=null)lastOverview=overview;
                             data=next;
                         }

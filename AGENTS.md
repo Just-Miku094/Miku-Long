@@ -31,6 +31,12 @@ $state.layer | Select-Object ready,loaded,count,inline,mode,attached,fallback
 
 用户明确要给 Miku-Long 伙伴添语录时，优先用本机工具 `add_journal_line`，每次加一句。接口和离线命令见[开发指南](docs/Agent-Guide.md#给手记添语录)。只写可复用的短句，保留数字占位符，别把对话或项目带进文库。只问方案或想预览时无需保存。普通安装、开发和自动测试均不调用真实模型。手记面板的 MAGPIE 需要用户主动点「写一句」，每次可能占用额度。
 
+## 工作台与隐私
+
+先核对[移植范围和操作入口](docs/Prism-Parity.md)。开发时保持单层控制中心。右键计数条和右键伙伴分别进入同一面板的设置和桌宠页。检视文件后回到此前的阅读位置。
+
+工作区、草稿、翻译和模型测试都使用虚构页面、文件和模拟应答。不要从真实会话提取提示词、读取本机草稿或向真实模型发送测试请求。支持的本机服务和可选开关见上面的对照文档。用户决定是否使用服务及发送哪些文字。
+
 ## 仅源码仓库
 
 `.\tools\Build.ps1 -Target All` 编译应用，并在屏幕外检查 WPF 和 WebView2。`.\Install.ps1 -TestInstall` 只写入 `artifacts\install-test` 下的隔离配置。运行以下脚本前先做上述两步。需要 PowerShell 7、Node.js、Playwright 和 Chrome。可用 `PLAYWRIGHT_MODULE` 指定本地 Playwright 模块目录，`CHROME_PATH` 指定浏览器。
@@ -40,7 +46,7 @@ $state.layer | Select-Object ready,loaded,count,inline,mode,attached,fallback
 & .\tests\DesktopEntry.ps1
 node .\tests\CheckServer.cjs (Get-CodexExecutable)
 if ($LASTEXITCODE) { throw 'MCP verification failed' }
-foreach ($case in 'Motion','Workspace','Party','Activity','Idle','Bumps','Flight','Drops','Team','Prism','Center','Vial','Overview','Journal','JournalTools','Glass','Dragon','Installed') {
+foreach ($case in 'Motion','Workspace','Party','Activity','Idle','Bumps','Flight','Drops','Team','Prism','Center','Vial','Overview','Journal','JournalTools','Glass','Studio','Appearance','Dragon','Installed') {
     node ".\tests\$case.cjs"
     if ($LASTEXITCODE) { throw "Test failed ($case)" }
 }

@@ -38,6 +38,28 @@
     --frost-float:inset 0 1px 0 var(--frost-top),inset 1px 0 0 var(--frost-facet),0 2px 5px #02071327;
     --frost-depth:inset 0 1px 0 var(--frost-facet),0 3px 10px -7px #03071630;
   }
+  /* Keep the meter and the separate home shadow tree on the window's
+     neutral base. The user's chosen tint remains visible in active controls. */
+  :host([data-dark][data-ml-palette=obsidian]) {
+    --ink:#eeeef3;--soft:#b3b4c3;--white:#202128;--paper:#141419;--hair:#32333d;--rail:#30313b;
+    --glass:color-mix(in srgb,var(--tint) 13%,#121318);--hover:color-mix(in srgb,var(--tint) 18%,#16171c)
+  }
+  :host([data-dark][data-ml-palette=obsidian][data-frost]) {
+    --frost-base:#101115e8;--frost-solid:#121318;--frost-rim:#dedff92e;
+    --frost-line:#e3e7ff1c;--frost-card:linear-gradient(138deg,#f7f8ff0e,#efefff08);
+    --frost-spot:color-mix(in srgb,var(--tint) 7%,transparent);
+    --frost-glint:color-mix(in srgb,var(--tint) 5%,transparent);
+    --frost-well:#08090c8f;--frost-control:#edefff0a;--frost-top:#f8faff24
+  }
+  :host([data-dark][data-ml-palette=charcoal]) {
+    --ink:#fff4e9;--soft:#d4c5bb;--white:#342e2b;--paper:#231e1d;--hair:#4c423c;--rail:#3d3530;
+    --glass:color-mix(in srgb,var(--tint) 13%,#231e1c);--hover:color-mix(in srgb,var(--tint) 18%,#271f1e)
+  }
+  :host([data-dark][data-ml-palette=charcoal][data-frost]) {
+    --frost-base:#211c1be3;--frost-solid:#251f1d;--frost-line:#fce0c522;
+    --frost-card:linear-gradient(138deg,#fff7ef10,#ffeed709);--frost-well:#0b070840;
+    --frost-control:#ffebde0d;--frost-top:#fff6e92d
+  }
   :host([data-frost]) :is(.overviewDock,.panel,.panel[data-wide],.panel[data-center],.panel[data-overview]) {
     --line:var(--frost-line);
     --ov-line:var(--frost-line);

@@ -54,7 +54,7 @@ $ErrorActionPreference = 'Stop'
 . .\tools\Get-CodexExecutable.ps1
 node .\tests\CheckServer.cjs (Get-CodexExecutable)
 if ($LASTEXITCODE) { throw 'MCP 工具注册检查失败' }
-foreach ($case in 'Prism','Installed') {
+foreach ($case in 'Prism','Studio','Appearance','Installed') {
     node ".\tests\$case.cjs"
     if ($LASTEXITCODE) { throw "检查失败 ($case)" }
 }
@@ -67,7 +67,11 @@ foreach ($case in 'Prism','Installed') {
 | 想改什么 | 先看这里 | 容易漏掉的地方 |
 | --- | --- | --- |
 | 计数条、面板、主题和试管 | `src/Prism.js`、`src/Prism.css`、`src/Instrument.css` | 改窄屏布局后还要能点模型和权限按钮，面板可以点外面或按 Esc 收起 |
-| 右侧控制中心 | `src/Center.js`、`src/Center.css`、`src/Prism.js` | 和小弹窗共用一份设置控件。检查固定、缩放、切页、切换会话和按键焦点 |
+| 右侧控制中心 | `src/Center.js`、`src/Center.css`、`src/Prism.js` | 小弹窗只查看用量。设置和桌宠都归控制中心。检查固定、缩放、切页、切换会话和按键焦点 |
+| 工作台、主题、壁纸 | `src/Studio.js`、`StudioSkin.js`、`Studio.css`、`StudioSchema.json`、`StudioLocale.json` | 选项先过共享校验，原生模式保持原有外观。检查一键恢复、撤销、减少动画、低电量、失焦和卸载 |
+| 工作区和检视 | `src/StudioWorkspace.js`、`StudioStage.js` | 只使用已加载界面和用户选择的本地文件。测试切会话、目录边界、损坏文件和资源释放 |
+| 输入、旁聊和存储 | `src/StudioAssist.js`、`StudioPort.cs`、`StudioStorage.js` | 真实点击才请求，限制可选服务、文本和历史长度。用模拟应答验证延迟结果和切换服务 |
+| 速度与预测 | `src/Usage.cs`、`StudioInsights.js` | 跳过重置点和稀疏、过时记录。样本只进界面 |
 | 主页总统计 | `src/LocalTotals.cs`、`src/Overview.js`、`src/Overview.css`、`src/ModelPlot.js` | 只按已索引的本地记录汇总。小窗、输入框、桌宠、工作区标签优先。不要向用量工具添加项目和历史信息 |
 | 设置和默认值 | `src/Embed.cs` 的 `PanelOptions.Safe`、`src/Prism.js` 的 `defaults` 和 `choices` | 前端能选、保存时接受、重开后能读回，三处都要验证 |
 | 走路、叠罗汉、碰撞和互动 | `src/Companions.js`、`src/Companions.css`、`src/Motion.js` | 行走频率和单步速度分开。落在同伴头上才触发接应，越过时不应被减速 |
@@ -83,6 +87,14 @@ foreach ($case in 'Prism','Installed') {
 `composer` 表示计数条已经进入输入框所在的页面。`native` 是跟着 Codex 移动的 Windows 子窗口。`follow` 是独立跟随窗口。最后两种使用同一套 WebView2 界面。渲染失败时还有基础计数条。
 
 启动内嵌版需要用户明确选择桌面绑定。它会在本机开启调试连接，同机其他程序可能通过它查看或操作客户端。开发检查通常只需模拟页面，保留本机地址、端口归属、官方程序和目标页面校验。不要自动重启客户端、添加登录启动项或把调试接口开放到局域网。
+
+### Windows 启动和 Skydive 回归检查
+
+2.18.2 起，绑定图标指向本机插件源中固定的 LonglongMeter.exe。它只负责启动，随后退出，界面由已注册的 MCP 从当前版本缓存加载。安装器核对两份程序相同后才迁移旧版绑定。保留对旧缓存路径的识别，这样升级和还原都能处理旧图标。
+
+从绑定图标冷启动时，通过 [Windows 应用激活管理器](https://learn.microsoft.com/windows/win32/api/shobjidl_core/nf-shobjidl_core-iapplicationactivationmanager-activateapplication) 按商店应用 ID 打开 ChatGPT。直接运行 WindowsApps 下的客户端文件可能丢失应用身份，影响 Skydive。只把已有的回环地址和临时端口交给已注册的主应用。普通启动、已运行的客户端和独立跟随模式不追加调试参数。
+
+修改入口后，先运行隔离安装和 DesktopEntry.ps1。它用模拟入口验证传参和失败回退，用临时桌面验证迁移与还原。检查当前窗口时，从已安装的启动器运行 `--check-activation`。`windowIdentity=expected` 表示主窗口拥有正确的应用身份，`localReady=true` 表示已核实本机监听归属。另用 `--embedded-status` 核对 `mounted=true`。这些状态不能代替用户实际打开 Skydive 的验证。
 
 ## 动手练习
 
@@ -133,6 +145,8 @@ if ($LASTEXITCODE) { throw '示例撤回失败' }
 | 基础用量解析、累计、缺失记录 | `.\tools\Build.ps1 -Target Tests` |
 | 试管、主题、缩放、面板和输入框 | `Prism.cjs`、`Workspace.cjs`，另跑 `-Target Composer` 和 `-Target Layer` |
 | 右栏曲线、额度倒计时、图钉、桌宠指引 | `Center.cjs`、`Installed.cjs`，另跑 `-Target Tests` 和 `-Target Layer` |
+| 窗口主题、渐变和还原 | `Appearance.cjs`、`Studio.cjs`。模拟浅色和深色客户端，检查还原前后的样式、计数器跟随、文件同步、壁纸、缩放和退出清理 |
+| 工作台、文件、草稿、模型菜单和新导航 | `Studio.cjs`、`Center.cjs`、`Installed.cjs`，另跑 `-Target All`。整套流程不需要模型服务 |
 | 主页、手记和材质 | `Overview.cjs`、`Journal.cjs`、`JournalTools.cjs`、`Glass.cjs`、`Installed.cjs`，另跑 `-Target Tests` 和 `-Target Layer` |
 | 液面、窗口失焦与主动收起 | `Vial.cjs`、`Prism.cjs`，另跑 `-Target All` 验证普通模式 |
 | 抛出、反弹、下落和着地 | `Motion.cjs`、`Flight.cjs`、`Drops.cjs` |
@@ -145,7 +159,17 @@ if ($LASTEXITCODE) { throw '示例撤回失败' }
 
 ### 扩展右侧控制中心
 
-2.13.0 的 `Prism.js` 管理计数条、小弹窗和焦点。`Center.js` 在同一个弹窗里切换内容，打开时移入已有的桌宠和设置节点，收起时移回。修改设置请沿用 `update` 和 `PanelOptions.Safe`。拖动宽度时只预览，松手后再保存。桌宠页的「怎么玩」会调用已有画册的点播逻辑。
+先读[功能对照与入口](Prism-Parity.md)。`Prism.js` 管理计数条、小弹窗和焦点。`Center.js` 的 `pages` 是唯一主导航，设置和伙伴控件直接挂在右栏。小窗只负责用量。要给现有页面加一个开关，沿用 `Studio.js` 的 `group`、`flag` 和 `set`，通过搜索词直接定位到原控件。不要再加一层返回栈、另一个设置窗口或页与页的循环按钮。
+
+改主题时注意，Codex 在文档根元素计算配色，标题栏和上方渐变在会话区域外。保留客户端自己的 `data-theme` 和行内样式。只在内嵌会话存在时挂载插件的样式表，重置、离开和卸载时移除自己的标记和样式。增加纯外观字段时，同步检查 `StudioSkin.js` 中的 `restoreAppearance`，从原始默认值取值，别清空工作台记录或个人素材。
+
+修改壁纸时请运行 `tests/Appearance.cjs` 和 `tests/Studio.cjs`。前者会在模拟会话里将最亮和最暗的画面放在正文下方，检查合成后的背景像素与文字对比度。后者检查画廊预览、减少动画、不可见时暂停和恢复，以及面板释放资源。添加动态场景时请让缩略图和背景复用绘制代码，避免每张缩略图各开一个动画循环。
+
+1. 确定字段与默认值。开关、枚举和整数范围放在 `StudioSchema.json`，增加可见文案时同步 `StudioLocale.json`。`Embed.cs` 的 `PanelOptions.StudioOptions` 与页面共用这份约束。导入、恢复和持久化都要覆盖错误类型与未知字段。普通计数器控件继续用 `update` 和 `PanelOptions.Safe`。
+2. 在对应模块构建控件，宿主相关功能先判断 `layer` 与 DOM 能力。给用户能撤销的预设用 `apply`，给临时效果实现 `detach` 与 `dispose`。不要移动宿主 React 节点。复用工作区的短时观察或布局回调，关态停止开销。
+3. 检视台和完整报告只在用户打开时替换当前视图，记住焦点和滚动。离开检视台要释放对象 URL、媒体和字体。用同一面板的页签、搜索、数字键、Esc 和直接入口走一遍，覆盖缩放与窄窗口。
+4. 模型请求独立于 MCP。不要把提示词或回答挂在 `status()`、日志和偏好上。使用 `tests/Studio.cjs` 的假页面、模拟文件和应答，C# 侧用 `StudioPort` 替身测试。检查切换线程、迟到回复、短时间关闭、服务切换和输入法组合。关闭旁聊时清除历史。流式测试还要覆盖逐字节 UTF-8、多行 SSE、普通 JSON、终止前后迟到的帧和取消。只提交完整旁聊轮次，一次点击只发一次请求。
+5. 新增运行时文件时核对 `tools/Build.ps1`、`src/Embed.cs`、`src/Layer.cs`、`src/ClientPage.cs`、`tests/Fixture.cjs` 与 `tests/Installed.cjs`。先重新编译，再核对可执行文件中的真实资源。安装包只含公开素材，不能把开发机的壁纸、立绘或工作台数据库装进去。
 
 用量图的每个点来自本地会话的一次请求。新旧两种事件的累计值可能不同，要同时核对事件顺序和单次请求字段。保留相同大小的独立请求。`Stats.DisplayData()` 把统计和最近最多 60 个点交给两种界面，`PublicData()` 继续服务用量工具。切换会话、截断记录、缺少缓存率、仅有一条记录和额度过期都需要覆盖。模拟数据与预览生成代码在 `tests/Center.cjs`，截图输出到 `artifacts/center`。
 
@@ -201,7 +225,9 @@ $app = Join-Path $root "plugins\cache\longlong-local\longlong-meter\$version\Lon
 
 内嵌版的主页卡有独立的 Shadow DOM，挂在当前主页容器上，不占输入框的布局空间。沿输入框到页面根节点的路径判断主页。切换时先卸下主页卡，输入框被整棵替换时临时观察新输入框的插入。侧栏里的菜单、带修饰键的点击、切换应用和模型刷新都不代表离开主页。用户从控制中心主动打开的报告也可以在会话里使用。
 
-主页右上角的按钮在 `Overview.js` 里调用 `toggleWidth`。先根据输入框左侧和主面板右边界算出可用空间，折叠和展开时共用同一个左上角。窄窗口让内容向下排列。改布局时检查左上角坐标、二次点击、键盘收起、系统减少动态效果、右侧文件面板、桌宠上沿和工作区标签。只有手记和控制中心的完整报告才会把卡片移入弹窗。
+主页右上角的按钮在 `Overview.js` 里调用 `toggleWidth`。先根据输入框左侧和主面板右边界算出可用空间，折叠和展开时共用同一个左上角。窄窗口让内容向下排列。改布局时检查左上角坐标、二次点击、键盘收起、系统减少动态效果、右侧文件面板、桌宠上沿和工作区标签。输入框内的计数条要根据权限、模型和发送按钮的实时矩形计算剩余宽度，并在控件高度或 CSS zoom 变化后重新测量。`frameOf` 提供当前聊天区和视觉视口的 CSS 像素边界，控制中心和详情面板不能只使用 `innerWidth` 靠右。桌宠的 `playfield`、拖拽坐标和落脚点也要使用同一坐标空间。手记和分享卡优先留在原主页卡，控制中心主动打开的完整报告才移入弹窗。
+
+主页内的手记导航需要保存原卡的滚动位置、选中的统计页、项目、时段、日期、模型焦点和模型列表滚动。返回或关闭分享卡时恢复这些状态，不要用 `tab=0` 或今天覆盖用户原来的选择。刷新数据时分享图片保持稳定，退出截图工具或点击页面外也不应悄悄关闭卡片。
 
 内嵌计数条在 `Prism.js` 里观察侧栏选中标记。页面用尾号和 `Stats.RouteTag()` 匹配最多 12 条用量快照，不能仅凭尾号显示。隔离环境中的唤醒函数只发送空字符串，`ClientPage.cs` 验证来源后由 `Source.ActiveId()` 读取实际会话。不要让页面指定文件或查询目标。切走时 `RolloutReader.Park()` 释放原始字节缓冲区，回来后接着读，保留不完整行和文件截断的测试。
 
